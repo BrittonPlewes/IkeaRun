@@ -1,0 +1,1079 @@
+{
+  "id": "store-02",
+  "name": "Store 2: The Showroom",
+  "tiles": [
+    "#############################################",
+    "#=...................=#=...................=#",
+    "#=...>>>>>>>>>>>v....=#=...>>>>>>>>>>>v....=#",
+    "#=...^..........v..=.=d....^..........v..=.=#",
+    "#....^.########.v....=#=...^.########.v....=#",
+    "#=...^..=.=#=...v...=.#=...^.=..=#=...v....=#",
+    "####.^..=.=#=...v.########.^....=#=...v.#####",
+    "#....^.....d=...v..........^....=#=...v.....#",
+    "#P>>>^....=#=...>>>>>>>>>>>^.....#....>>>>v.#",
+    "#.........=#=....................d=.......v.#",
+    "########d####d############d####s###d#####.v.#",
+    "#=....=...................=..=d...=.......v.#",
+    "#=.==...v<<<<<<<<<<<<<<<....==#=.....v<<<<<.#",
+    "#=.==...v..............^....==#=.....v......#",
+    "#.......v.############.^.....=#=.....v.######",
+    "#=......v...=..=#==.=..^..===.#..=...v..=..=#",
+    "#######.v.....==#==....^.###########.v....==#",
+    "#.......v.....==d......^.............v....==#",
+    "#.v<<<<<<......=#=.....^<<<<<<<<<<<<<<.....=#",
+    "#.v.........===.#..=.....................==.#",
+    "#.v.#d###d########s###########d#########d####",
+    "#.v.......=#==..................=#=.........#",
+    "#.>>>v....=#=...>>>>>>>>>>>v..=..#=...>>>>>>E",
+    "#....v..=.=#=...^..........v..=..s....^.....#",
+    "####.v..=.=#=...^.########.v....=#....^.#####",
+    "#==..v.....d=...^.=...d==..v....=#==..^.=...#",
+    "#=...v.########.^...==#=...v.########.^...==#",
+    "#=...v..........^...==#=...v..........^...==#",
+    "#=...>>>>>>>>>>>^...==#=...>>>>>>>>>>>^...==#",
+    "#=....................#=................=...d",
+    "#############################################"
+  ],
+  "zones": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  "zoneDefs": {
+    "L": {
+      "name": "Vardagsrum",
+      "palette": "warm",
+      "disguise": "curtain"
+    },
+    "B": {
+      "name": "Sovrum",
+      "palette": "cool",
+      "disguise": "wardrobe"
+    },
+    "K": {
+      "name": "Kök",
+      "palette": "fresh",
+      "disguise": "door"
+    }
+  },
+  "objects": [
+    {
+      "type": "prop",
+      "x": 1,
+      "y": 1,
+      "kind": "bookcase",
+      "facing": "e"
+    },
+    {
+      "type": "prop",
+      "x": 1,
+      "y": 2,
+      "kind": "sofa",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 2,
+      "y": 2,
+      "kind": "rug",
+      "w": 1,
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 1,
+      "y": 5,
+      "display": "pedestal",
+      "stock": [
+        "GLUMPA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 10,
+      "y": 5,
+      "kind": "tvbench",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 10,
+      "y": 8,
+      "display": "shelf",
+      "stock": [
+        "DUNKLA",
+        "DUNKLA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 10,
+      "y": 9,
+      "kind": "bookcase",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 8,
+      "y": 5,
+      "kind": "coffeetable",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 12,
+      "y": 5,
+      "display": "pedestal",
+      "stock": [
+        "KNÄBBIG"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 12,
+      "y": 6,
+      "display": "pedestal",
+      "stock": [
+        "BLÖRKA",
+        "BLÖRKA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 12,
+      "y": 7,
+      "kind": "sofa",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 12,
+      "y": 9,
+      "display": "floor",
+      "stock": [
+        "FLUMSA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 21,
+      "y": 2,
+      "kind": "sofa",
+      "facing": "w",
+      "h": 3
+    },
+    {
+      "type": "prop",
+      "x": 19,
+      "y": 3,
+      "kind": "coffeetable",
+      "facing": "w"
+    },
+    {
+      "type": "shelf",
+      "x": 21,
+      "y": 1,
+      "display": "floor",
+      "stock": [
+        "PLÖMF",
+        "PLÖMF"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 20,
+      "y": 5,
+      "display": "floor",
+      "stock": [
+        "BLOMSTRUT"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 20,
+      "y": 2,
+      "kind": "rug",
+      "w": 1,
+      "h": 3
+    },
+    {
+      "type": "prop",
+      "x": 23,
+      "y": 1,
+      "kind": "bookcase",
+      "facing": "e"
+    },
+    {
+      "type": "prop",
+      "x": 23,
+      "y": 2,
+      "kind": "bookcase",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 23,
+      "y": 4,
+      "display": "floor",
+      "stock": [
+        "VÄRPSO",
+        "VÄRPSO"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 23,
+      "y": 5,
+      "display": "pedestal",
+      "stock": [
+        "KNÄBBIG",
+        "KNÄBBIG"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 32,
+      "y": 5,
+      "kind": "sofa",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 29,
+      "y": 5,
+      "kind": "tvbench",
+      "facing": "s"
+    },
+    {
+      "type": "shelf",
+      "x": 32,
+      "y": 7,
+      "display": "shelf",
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 30,
+      "y": 5,
+      "kind": "rug",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 34,
+      "y": 5,
+      "display": "floor",
+      "stock": [
+        "FLUMSA",
+        "FLUMSA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 34,
+      "y": 6,
+      "kind": "coffeetable",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 34,
+      "y": 7,
+      "display": "floor",
+      "stock": [
+        "KRÅMPIG"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 34,
+      "y": 9,
+      "kind": "bookcase",
+      "facing": "e"
+    },
+    {
+      "type": "prop",
+      "x": 43,
+      "y": 2,
+      "kind": "sofa",
+      "facing": "w",
+      "h": 3
+    },
+    {
+      "type": "shelf",
+      "x": 43,
+      "y": 1,
+      "display": "pedestal",
+      "stock": [
+        "GLUMPA",
+        "GLUMPA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 43,
+      "y": 5,
+      "display": "shelf",
+      "stock": [
+        "DUNKLA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 41,
+      "y": 3,
+      "kind": "coffeetable",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 42,
+      "y": 16,
+      "kind": "bed",
+      "facing": "w",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 43,
+      "y": 15,
+      "kind": "nightstand",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 43,
+      "y": 18,
+      "kind": "nightstand",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 41,
+      "y": 19,
+      "kind": "wardrobe",
+      "facing": "n",
+      "w": 2
+    },
+    {
+      "type": "shelf",
+      "x": 40,
+      "y": 15,
+      "display": "bin",
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 31,
+      "y": 12,
+      "kind": "wardrobe",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 31,
+      "y": 14,
+      "kind": "dresser",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 15,
+      "display": "shelf",
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 34,
+      "y": 11,
+      "display": "floor",
+      "stock": [
+        "BLOMSTRUT",
+        "BLOMSTRUT"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 28,
+      "y": 12,
+      "kind": "bed",
+      "facing": "w",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 29,
+      "y": 11,
+      "kind": "nightstand",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 29,
+      "y": 14,
+      "kind": "nightstand",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 27,
+      "y": 15,
+      "kind": "wardrobe",
+      "facing": "n",
+      "w": 2
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 11,
+      "display": "bin",
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 15,
+      "display": "pedestal",
+      "stock": [
+        "KNÄBBIG"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 17,
+      "y": 15,
+      "kind": "bed",
+      "facing": "e",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 17,
+      "y": 18,
+      "kind": "nightstand",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 20,
+      "y": 15,
+      "display": "floor",
+      "stock": [
+        "KRÅMPIG",
+        "KRÅMPIG"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 19,
+      "y": 19,
+      "kind": "dresser",
+      "facing": "n"
+    },
+    {
+      "type": "prop",
+      "x": 14,
+      "y": 16,
+      "kind": "bed",
+      "facing": "w",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 15,
+      "y": 15,
+      "kind": "nightstand",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 15,
+      "y": 18,
+      "kind": "nightstand",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 13,
+      "y": 19,
+      "kind": "wardrobe",
+      "facing": "n",
+      "w": 2
+    },
+    {
+      "type": "shelf",
+      "x": 12,
+      "y": 15,
+      "display": "shelf",
+      "stock": [
+        "DUNKLA",
+        "DUNKLA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 12,
+      "y": 19,
+      "display": "bin",
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 1,
+      "y": 11,
+      "kind": "wardrobe",
+      "facing": "e",
+      "h": 3
+    },
+    {
+      "type": "prop",
+      "x": 1,
+      "y": 15,
+      "kind": "dresser",
+      "facing": "e"
+    },
+    {
+      "type": "prop",
+      "x": 3,
+      "y": 12,
+      "kind": "bed",
+      "facing": "w",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 6,
+      "y": 11,
+      "display": "bin",
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 1,
+      "y": 25,
+      "kind": "counter",
+      "facing": "e",
+      "h": 4
+    },
+    {
+      "type": "prop",
+      "x": 1,
+      "y": 29,
+      "kind": "fridge",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 2,
+      "y": 25,
+      "display": "bin",
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 10,
+      "y": 22,
+      "kind": "counter",
+      "facing": "w",
+      "h": 3
+    },
+    {
+      "type": "shelf",
+      "x": 10,
+      "y": 21,
+      "display": "shelf",
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 8,
+      "y": 23,
+      "kind": "island",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 12,
+      "y": 21,
+      "kind": "counter",
+      "facing": "e",
+      "h": 4
+    },
+    {
+      "type": "prop",
+      "x": 12,
+      "y": 25,
+      "kind": "fridge",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 13,
+      "y": 21,
+      "display": "shelf",
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 20,
+      "y": 26,
+      "kind": "dining",
+      "facing": "w",
+      "w": 2,
+      "h": 3
+    },
+    {
+      "type": "shelf",
+      "x": 18,
+      "y": 25,
+      "display": "bin",
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 23,
+      "y": 25,
+      "kind": "counter",
+      "facing": "e",
+      "h": 4
+    },
+    {
+      "type": "prop",
+      "x": 23,
+      "y": 29,
+      "kind": "fridge",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 24,
+      "y": 25,
+      "display": "bin",
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 32,
+      "y": 21,
+      "kind": "fridge",
+      "facing": "w"
+    },
+    {
+      "type": "prop",
+      "x": 32,
+      "y": 24,
+      "kind": "counter",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 30,
+      "y": 22,
+      "kind": "island",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 34,
+      "y": 21,
+      "kind": "counter",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 34,
+      "y": 25,
+      "kind": "fridge",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 35,
+      "y": 25,
+      "display": "pedestal",
+      "stock": [
+        "GLUMPA"
+      ]
+    },
+    {
+      "type": "prop",
+      "x": 42,
+      "y": 26,
+      "kind": "dining",
+      "facing": "w",
+      "w": 2,
+      "h": 3
+    },
+    {
+      "type": "shelf",
+      "x": 40,
+      "y": 25,
+      "display": "bin",
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 40,
+      "y": 29,
+      "display": "pedestal",
+      "stock": [
+        "BLÖRKA"
+      ]
+    },
+    {
+      "type": "npcGroup",
+      "x": 9,
+      "y": 2,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 16,
+      "y": 5,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 22,
+      "y": 8,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 27,
+      "y": 5,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 32,
+      "y": 2,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 38,
+      "y": 6,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 41,
+      "y": 12,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 37,
+      "y": 15,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 30,
+      "y": 18,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 23,
+      "y": 15,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 16,
+      "y": 12,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 8,
+      "y": 15,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 4,
+      "y": 18,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 5,
+      "y": 25,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 10,
+      "y": 28,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 16,
+      "y": 25,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 21,
+      "y": 22,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 27,
+      "y": 25,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 33,
+      "y": 28,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 38,
+      "y": 25,
+      "count": 4
+    },
+    {
+      "type": "breakable",
+      "x": 7,
+      "y": 1,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 14,
+      "y": 3,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 18,
+      "y": 9,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 25,
+      "y": 7,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 28,
+      "y": 1,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 36,
+      "y": 3,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 43,
+      "y": 8,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 43,
+      "y": 13,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 36,
+      "y": 19,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 28,
+      "y": 17,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 24,
+      "y": 11,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 19,
+      "y": 13,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 9,
+      "y": 11,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 7,
+      "y": 19,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 4,
+      "y": 21,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 7,
+      "y": 29,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 15,
+      "y": 23,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 20,
+      "y": 21,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 26,
+      "y": 29,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 31,
+      "y": 27,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 39,
+      "y": 29,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 42,
+      "y": 21,
+      "kind": "lamp"
+    }
+  ],
+  "shoppingList": [
+    "BLÖRKA",
+    "FNÜGGEL",
+    "SKRÅLLA",
+    "PIPPLA"
+  ],
+  "parTime": 50
+}

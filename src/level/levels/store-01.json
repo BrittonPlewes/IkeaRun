@@ -1,0 +1,425 @@
+{
+  "id": "store-01",
+  "name": "Store 1: Opening Day",
+  "tiles": [
+    "########################################",
+    "#P.......==.........==.........==......#",
+    "#........==.........==.........==......#",
+    "#..>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>v..#",
+    "#....==.........==.........==.......v..#",
+    "#....==.........==.........==.......v..#",
+    "#...................................v..#",
+    "######s#######d#######d#####d#####..v..#",
+    "#.......==........==..........==....v..#",
+    "#.......==........==..........==....v..#",
+    "#..v<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<..#",
+    "#..v.........==........==........==....#",
+    "#..v.........==........==........==....#",
+    "#..v...................................#",
+    "#..v..######d#######d#########s####d####",
+    "#..v.....==.......==.......==..........#",
+    "#..v.....==.......==.......==..........#",
+    "#..v...................................#",
+    "#..>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>E",
+    "#.......==.......==.......==...........#",
+    "#.......==.......==.......==...........#",
+    "########################################"
+  ],
+  "zones": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK",
+    "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK"
+  ],
+  "zoneDefs": {
+    "L": {
+      "name": "Vardagsrum",
+      "palette": "warm",
+      "disguise": "curtain"
+    },
+    "B": {
+      "name": "Sovrum",
+      "palette": "cool",
+      "disguise": "wardrobe"
+    },
+    "K": {
+      "name": "Kök",
+      "palette": "fresh",
+      "disguise": "door"
+    }
+  },
+  "objects": [
+    {
+      "type": "shelf",
+      "x": 10,
+      "y": 2,
+      "display": "pedestal",
+      "stock": [
+        "GLUMPA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 17,
+      "y": 4,
+      "display": "floor",
+      "stock": [
+        "PLÖMF",
+        "PLÖMF"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 28,
+      "y": 4,
+      "display": "pedestal",
+      "stock": [
+        "BLÖRKA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 21,
+      "y": 2,
+      "display": "shelf",
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 6,
+      "y": 5,
+      "display": "floor",
+      "stock": [
+        "FLUMSA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 19,
+      "y": 9,
+      "display": "shelf",
+      "stock": [
+        "DUNKLA",
+        "DUNKLA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 23,
+      "y": 12,
+      "display": "bin",
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 11,
+      "display": "floor",
+      "stock": [
+        "VÄRPSO"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 8,
+      "y": 9,
+      "display": "floor",
+      "stock": [
+        "KRÅMPIG"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 30,
+      "y": 8,
+      "display": "floor",
+      "stock": [
+        "BLOMSTRUT"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 9,
+      "y": 15,
+      "display": "shelf",
+      "stock": [
+        "KNÄBBIG",
+        "KNÄBBIG"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 17,
+      "y": 19,
+      "display": "bin",
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 27,
+      "y": 16,
+      "display": "shelf",
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ]
+    },
+    {
+      "type": "shelf",
+      "x": 18,
+      "y": 15,
+      "display": "bin",
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ]
+    },
+    {
+      "type": "npcGroup",
+      "x": 13,
+      "y": 3,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 24,
+      "y": 5,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 33,
+      "y": 2,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 12,
+      "y": 6,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 37,
+      "y": 5,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 30,
+      "y": 10,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 20,
+      "y": 12,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 10,
+      "y": 9,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 2,
+      "y": 12,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 6,
+      "y": 17,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 15,
+      "y": 18,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 22,
+      "y": 16,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 33,
+      "y": 19,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 31,
+      "y": 17,
+      "count": 2
+    },
+    {
+      "type": "breakable",
+      "x": 8,
+      "y": 2,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 22,
+      "y": 2,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 15,
+      "y": 4,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 29,
+      "y": 4,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 33,
+      "y": 6,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 38,
+      "y": 6,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 32,
+      "y": 9,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 20,
+      "y": 9,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 22,
+      "y": 12,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 12,
+      "y": 11,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 7,
+      "y": 9,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 31,
+      "y": 13,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 5,
+      "y": 14,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 31,
+      "y": 15,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 26,
+      "y": 16,
+      "kind": "plates"
+    },
+    {
+      "type": "breakable",
+      "x": 20,
+      "y": 16,
+      "kind": "lamp"
+    },
+    {
+      "type": "breakable",
+      "x": 16,
+      "y": 19,
+      "kind": "tower"
+    },
+    {
+      "type": "breakable",
+      "x": 10,
+      "y": 19,
+      "kind": "vase"
+    },
+    {
+      "type": "breakable",
+      "x": 38,
+      "y": 17,
+      "kind": "plates"
+    }
+  ],
+  "shoppingList": [
+    "BLÖRKA",
+    "FNÜGGEL",
+    "SKRÅLLA"
+  ],
+  "parTime": 35
+}
