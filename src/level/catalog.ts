@@ -4,7 +4,8 @@
  */
 export type ItemShape =
   | 'box' | 'cylinder' | 'cone' | 'sphere' | 'plant' | 'lamp' | 'cushion' | 'candle'
-  | 'armchair' | 'sidetable' | 'floorplant' | 'rugroll' | 'pouf';
+  | 'armchair' | 'sidetable' | 'floorplant' | 'rugroll' | 'pouf'
+  | 'floorvase' | 'floorlamp' | 'platestack' | 'glasstower';
 
 /** Small things go in bins; large things stand on the floor. */
 export type ItemSize = 'small' | 'medium' | 'large';
@@ -15,6 +16,8 @@ export interface ItemDef {
   shape: ItemShape;
   color: number;
   size: ItemSize;
+  /** Collision radius when it stands loose on the floor. Defaults by size. */
+  footprint?: number;
 }
 
 export const CATALOG: Record<string, ItemDef> = {
@@ -35,7 +38,16 @@ export const CATALOG: Record<string, ItemDef> = {
   FLUMSA: { kind: 'armchair', shape: 'armchair', color: 0x3a86ff, size: 'large' },
   KRÅMPIG: { kind: 'side table', shape: 'sidetable', color: 0xe9c46a, size: 'large' },
   BLOMSTRUT: { kind: 'floor plant', shape: 'floorplant', color: 0x2a9d8f, size: 'large' },
+  // Set dressing that's for sale too: stands loose on the floor by walls and corners.
+  VOLMÅ: { kind: 'floor vase', shape: 'floorvase', color: 0x118ab2, size: 'medium', footprint: 0.2 },
+  SKIMLA: { kind: 'floor lamp', shape: 'floorlamp', color: 0xffd166, size: 'large', footprint: 0.18 },
+  PLINKA: { kind: 'stack of plates', shape: 'platestack', color: 0x8ecae6, size: 'medium', footprint: 0.24 },
+  GLÖTTA: { kind: 'glassware', shape: 'glasstower', color: 0xa8dadc, size: 'medium', footprint: 0.3 },
 };
+
+const DEFAULT_FOOTPRINT: Record<ItemSize, number> = { small: 0.15, medium: 0.2, large: 0.35 };
+/** How much floor an item takes up when it stands loose. */
+export const footprintOf = (id: string): number => CATALOG[id]?.footprint ?? DEFAULT_FOOTPRINT[CATALOG[id]?.size ?? 'medium'];
 
 export const isKnownItem = (id: string): boolean => Object.hasOwn(CATALOG, id);
 

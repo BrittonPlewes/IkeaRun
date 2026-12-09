@@ -14,16 +14,10 @@ export const COLORS = {
   playerHead: 0xffe0c2,
   playerFeet: 0x2b2d42,
   shadowTint: 0x6d6a8f,
-  breakables: {
-    vase: 0x118ab2,
-    vaseRim: 0x073b4c,
-    lampBase: 0x2b2d42,
-    lampShade: 0xffd166,
-    plate: 0xfdfcf8,
-    plateRim: 0x8ecae6,
-    glassA: 0xa8dadc,
-    glassB: 0xef476f,
-  },
+  staffShirt: 0x22223b,
+  staffVest: 0xff8c42,
+  staffSkin: 0xf1c27d,
+  alert: 0xd62246,
 } as const;
 
 export interface ZoneColors {

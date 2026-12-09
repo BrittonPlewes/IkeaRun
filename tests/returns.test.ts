@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseLevel } from '../src/level/loader';
-import { PENALTY_TUNING } from '../src/sim/breakables';
+import { PENALTY_TUNING } from '../src/sim/penalties';
 import { SIM_DT, createWorld, stepWorld, type World } from '../src/sim/world';
 import { makeLevel } from './helpers';
 
@@ -41,7 +41,7 @@ describe('returning extras', () => {
     w.shelves[0].stock.pop(); // as if you'd taken one earlier
     w.basket.push('SKRÅLLA');
     const events = tap(w);
-    expect(events).toContainEqual({ type: 'itemReturned', itemId: 'SKRÅLLA', shelf: 0 });
+    expect(events).toContainEqual({ type: 'itemReturned', itemId: 'SKRÅLLA', shelf: 0, x: 3.5, y: 1.5 });
     expect(w.basket).toEqual([]);
     expect(w.shelves[0].stock).toHaveLength(3);
     // ...and nothing is picked up again on that same touch.

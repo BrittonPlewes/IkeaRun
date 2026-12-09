@@ -42,7 +42,7 @@ describe('decoys', () => {
   });
 
   it(`a level needs ${DECOYS_PER_SECRET} decoys per secret`, () => {
-    expect(problemsOf(['#####', '#.P.#', '##s##', '#.E.#', '#####'])).toMatch(/need at least 2 decoys/);
+    expect(problemsOf(['#####', '#.P.#', '##s##', '#.E.#', '#####'])).toMatch(new RegExp(`need at least ${DECOYS_PER_SECRET} decoy`));
     expect(problemsOf(['#####', '#.P.#', '#dsd#', '#.E.#', '#####'])).toBe('');
   });
 

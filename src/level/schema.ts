@@ -18,8 +18,8 @@ export type LevelObject =
    */
   | { type: 'shelf'; x: number; y: number; stock: string[]; display?: string }
   | { type: 'npcGroup'; x: number; y: number; count: number; speed?: number; kinds?: ('child' | 'adult' | 'elder')[] }
-  /** Fragile floor decoration; tucks itself against an adjacent wall or shelf. kind: vase | lamp | plates | tower. */
-  | { type: 'breakable'; x: number; y: number; kind: string }
+  /** One product standing loose on the floor; tucks itself against an adjacent wall or shelf. */
+  | { type: 'floorItem'; x: number; y: number; item: string }
   /**
    * Room furniture covering w×h tiles from (x, y). Solid kinds go on shelving tiles "=",
    * flat ones (rugs) on floor. facing: the side that faces the aisle (default s).
@@ -51,4 +51,4 @@ export interface LevelData {
  */
 export const TILE_LEGEND = '#.=><^vsdPE';
 export const PALETTES: readonly ZonePalette[] = ['warm', 'cool', 'fresh', 'sunny', 'neutral'];
-export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'breakable', 'prop', 'disguise'];
+export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'floorItem', 'prop', 'disguise'];

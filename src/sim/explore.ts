@@ -57,6 +57,17 @@ export function updateExploration(grid: Grid, exp: Exploration, x: number, y: nu
   }
 }
 
+/** Clear view between two points? Walls, shelves and (disguised) secret passages block it. */
+export function canSee(grid: Grid, x0: number, y0: number, x1: number, y1: number): boolean {
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  const steps = Math.ceil(dist / EXPLORE_TUNING.rayStep);
+  for (let s = 1; s < steps; s++) {
+    const t = s / steps;
+    if (blocksSight(grid, Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
+  }
+  return true;
+}
+
 /** Clear view from (x, y) to tile (c, r)? The target itself may be solid (you can see a wall). */
 function lineOfSight(grid: Grid, x: number, y: number, c: number, r: number): boolean {
   const tx = c + 0.5;

@@ -1,13 +1,19 @@
 import { onPlayerBumpedNpc } from './crowd';
 import { CONTACT_TUNING, NPC_TUNING, type Body } from './entities';
 import { nextFloat } from './rng';
+import { STAFF_TUNING, recordBump, type Staff } from './staff';
 import type { World } from './world';
 
 const bodies: Body[] = [];
 const neighbors: number[] = [];
 
+/** Body ids: the player, a shopper (index into world.npcs), or staff. */
+const PLAYER = -1;
+const STAFF = -2;
+
 /**
- * Circle-vs-circle contacts between the player (body 0) and active shoppers.
+ * Circle-vs-circle contacts between the player (body 0), active shoppers and
+ * staff.
  * Momentum is exchanged with a restitution that grows with impact speed, so
  * a gentle push nudges and a sprint scatters. Two positional passes, one
  * impulse pass.
@@ -15,12 +21,16 @@ const neighbors: number[] = [];
 export function solveContacts(world: World): void {
   bodies.length = 0;
   bodies.push(world.player);
-  const npcIds: number[] = [-1];
+  const npcIds: number[] = [PLAYER];
   world.npcs.forEach((n, i) => {
     if (!n.active) return;
     bodies.push(n);
     npcIds.push(i);
   });
+  for (const s of world.staff) {
+    bodies.push(s);
+    npcIds.push(STAFF);
+  }
 
   for (let pass = 0; pass < 2; pass++) {
     world.hash.clear();
@@ -55,6 +65,9 @@ export function solveContacts(world: World): void {
         b.pos.x += nx * corr * ib;
         b.pos.y += ny * corr * ib;
 
+        if (npcIds[i] === STAFF && npcIds[j] >= 0) (a as Staff).jostled = STAFF_TUNING.crowdHold;
+        if (npcIds[j] === STAFF && npcIds[i] >= 0) (b as Staff).jostled = STAFF_TUNING.crowdHold;
+
         if (pass !== 0) continue;
         const vn = (a.vel.x - b.vel.x) * nx + (a.vel.y - b.vel.y) * ny; // > 0: closing
         if (vn <= 0) continue;
@@ -66,10 +79,14 @@ export function solveContacts(world: World): void {
         b.vel.x += nx * jImp * ib;
         b.vel.y += ny * jImp * ib;
 
-        onImpact(world, npcIds[i], a, -nx, -ny, vn);
-        onImpact(world, npcIds[j], b, nx, ny, vn);
-        if (i === 0) {
-          if (vn > t.bumpEventThreshold) world.events.push({ type: 'bump', strength: vn, x: b.pos.x, y: b.pos.y });
+        // Staff don't knock shoppers over; they say sorry and slow down.
+        onImpact(world, npcIds[i], a, -nx, -ny, npcIds[j] === STAFF && npcIds[i] >= 0 ? 0 : vn);
+        onImpact(world, npcIds[j], b, nx, ny, npcIds[i] === STAFF && npcIds[j] >= 0 ? 0 : vn);
+        if (i === 0 && npcIds[j] >= 0) {
+          if (vn > t.bumpEventThreshold) {
+            world.events.push({ type: 'bump', npc: npcIds[j], strength: vn, x: b.pos.x, y: b.pos.y });
+            recordBump(world, npcIds[j]);
+          }
           onPlayerBumpedNpc(world, npcIds[j], vn);
         }
       }
@@ -80,7 +97,8 @@ export function solveContacts(world: World): void {
 /** n points away from the other body (the direction this one was knocked). */
 function onImpact(world: World, npcId: number, body: Body, nx: number, ny: number, speed: number): void {
   const t = CONTACT_TUNING;
-  if (npcId < 0) {
+  if (npcId === STAFF) return;
+  if (npcId === PLAYER) {
     if (speed > t.playerStaggerThreshold) {
       world.player.stagger = Math.max(world.player.stagger, Math.min(t.playerStaggerMax, t.playerStaggerPerSpeed * speed));
     }

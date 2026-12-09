@@ -1,11 +1,11 @@
 import { computeAisleField } from '../sim/aisle';
-import { BREAKABLE_TUNING, isBreakableKind, BREAKABLE_KINDS, type BreakableDef } from '../sim/breakables';
 import { isNpcKind, type NpcGroupDef } from '../sim/crowd';
+import type { FloorItemDef } from '../sim/floor-items';
 import type { Shelf } from '../sim/entities';
 import { computeExitDistance, computeExitFlow } from '../sim/navigation';
 import { createGrid, Dir, Tile, isSolid, tileAt, type DirKind, type Grid, type TileKind } from '../sim/grid';
 import { vec, type Vec2 } from '../sim/vec';
-import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, isKnownItem, type DisplayStyle } from './catalog';
+import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isKnownItem, type DisplayStyle } from './catalog';
 import { DISGUISE_LOOKS, FACINGS, PROP_KINDS, PROP_RULES, type DisguiseLook, type Facing, type PropKind } from './props';
 import { OBJECT_TYPES, PALETTES, TILE_LEGEND, type LevelData } from './schema';
 
@@ -37,7 +37,7 @@ export interface ParsedLevel {
   /** Stocked displays (initial stock; the world copies it per run). */
   shelves: StockedDisplay[];
   npcGroups: NpcGroupDef[];
-  breakables: BreakableDef[];
+  floorItems: FloorItemDef[];
   props: PlacedProp[];
   disguises: Disguise[];
   /** Shoppers' route to the exit; shared by every run of this level. */
@@ -138,16 +138,16 @@ export function parseLevel(raw: unknown): ParsedLevel {
 
   // The grid is structurally valid; now check that the level is playable.
   const shelves = parseShelves(data, grid, problems);
-  checkPlayable(data, grid, spawns[0], shelves, problems);
+  const floorItems = parseFloorItems(data, grid, spawns[0], problems);
+  checkPlayable(data, grid, spawns[0], shelves, floorItems, problems);
   const exitDistance = computeExitDistance(grid);
   const npcGroups = parseNpcGroups(data, grid, exitDistance, problems);
-  const breakables = parseBreakables(data, grid, spawns[0], problems);
   const props = parseProps(data, grid, shelves, problems);
   const disguises = parseDisguises(data, grid, problems);
   if (problems.length) throw new LevelError(id, problems);
 
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, breakables, props, disguises, exitFlow: computeExitFlow(grid, exitDistance) };
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, props, disguises, exitFlow: computeExitFlow(grid, exitDistance) };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {
@@ -170,32 +170,33 @@ function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array,
 }
 
 /**
- * Breakables sit on open floor, snug against whatever wall or shelf is next to
- * them, so they decorate aisle edges rather than blocking them. Not allowed in
+ * Floor items sit on open floor, snug against whatever wall or shelf is next to
+ * them, so they line aisle edges rather than blocking them. Not allowed in
  * one-tile corridors, where they'd plug the way through.
  */
-function parseBreakables(data: LevelData, grid: Grid, spawn: Vec2, problems: string[]): BreakableDef[] {
-  const out: BreakableDef[] = [];
+function parseFloorItems(data: LevelData, grid: Grid, spawn: Vec2, problems: string[]): FloorItemDef[] {
+  const out: FloorItemDef[] = [];
   const seen = new Set<number>();
   data.objects.forEach((o, i) => {
-    if (o.type !== 'breakable') return;
-    const where = `breakable object ${i} at (${o.x}, ${o.y})`;
-    if (!isBreakableKind(o.kind)) {
-      problems.push(`${where} has unknown kind "${o.kind}" (${BREAKABLE_KINDS.join(', ')})`);
+    if (o.type !== 'floorItem') return;
+    const where = `floorItem object ${i} at (${o.x}, ${o.y})`;
+    if (!isKnownItem(o.item)) {
+      problems.push(`${where} has unknown item "${o.item}"`);
       return;
     }
     if (!Number.isInteger(o.x) || !Number.isInteger(o.y)) problems.push(`${where} must be on whole tile coordinates`);
     else if (tileAt(grid, o.x, o.y) !== Tile.Floor) problems.push(`${where} must be on plain floor (not a wall, shelf, secret or exit)`);
     else if (Math.floor(spawn.x) === o.x && Math.floor(spawn.y) === o.y) problems.push(`${where} is on the player spawn`);
-    else if (seen.has(o.y * grid.width + o.x)) problems.push(`${where} duplicates another breakable`);
+    else if (seen.has(o.y * grid.width + o.x)) problems.push(`${where} shares a tile with another floor item`);
     else {
       const solid = (dc: number, dr: number) => isSolid(grid, o.x + dc, o.y + dr);
       if ((solid(-1, 0) && solid(1, 0)) || (solid(0, -1) && solid(0, 1))) problems.push(`${where} would block a one-tile corridor`);
       // Tuck against an adjacent solid tile on each axis.
-      const snug = 0.5 - BREAKABLE_TUNING[o.kind].radius - 0.03;
+      const radius = footprintOf(o.item);
+      const snug = Math.max(0, 0.5 - radius - 0.03);
       const dx = solid(-1, 0) ? -snug : solid(1, 0) ? snug : 0;
       const dy = solid(0, -1) ? -snug : solid(0, 1) ? snug : 0;
-      out.push({ pos: vec(o.x + 0.5 + dx, o.y + 0.5 + dy), kind: o.kind });
+      out.push({ pos: vec(o.x + 0.5 + dx, o.y + 0.5 + dy), itemId: o.item, radius });
     }
     seen.add(o.y * grid.width + o.x);
   });
@@ -296,7 +297,7 @@ function parseShelves(data: LevelData, grid: Grid, problems: string[]): StockedD
   return shelves;
 }
 
-function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[], problems: string[]): void {
+function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[], floorItems: FloorItemDef[], problems: string[]): void {
   // Secret passages must connect two walkable tiles on opposite sides.
   for (let r = 0; r < grid.height; r++) {
     for (let c = 0; c < grid.width; c++) {
@@ -341,6 +342,9 @@ function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[
     }
     for (const id of s.stock) available.set(id, (available.get(id) ?? 0) + 1);
   }
+  for (const f of floorItems) {
+    if (canReach(Math.floor(f.pos.x), Math.floor(f.pos.y))) available.set(f.itemId, (available.get(f.itemId) ?? 0) + 1);
+  }
 
   const needed = new Map<string, number>();
   for (const id of data.shoppingList) {
@@ -349,7 +353,7 @@ function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[
   }
   for (const [id, n] of needed) {
     const have = available.get(id) ?? 0;
-    if (isKnownItem(id) && have < n) problems.push(`shopping list needs ${n}× ${id} but only ${have} are stocked on reachable shelves`);
+    if (isKnownItem(id) && have < n) problems.push(`shopping list needs ${n}× ${id} but only ${have} are stocked where the player can reach them`);
   }
 }
 
@@ -368,6 +372,6 @@ function floodFrom(grid: Grid, col: number, row: number): Uint8Array {
 }
 
 /** Minimum decoys per real secret passage. */
-export const DECOYS_PER_SECRET = 2;
+export const DECOYS_PER_SECRET = 1;
 
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === 'string');

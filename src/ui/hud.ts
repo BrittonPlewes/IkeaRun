@@ -1,9 +1,18 @@
+import type { Sfx } from '../audio/sfx';
 import { CATALOG } from '../level/catalog';
 import type { LevelData } from '../level/schema';
 import type { SimEvent } from '../sim/events';
+import { PENALTY_TUNING } from '../sim/penalties';
+import { starsFor } from '../sim/score';
+import { STAFF_TUNING } from '../sim/staff';
 import { extraItems, missingItems } from '../sim/shopping';
-import { PENALTY_TUNING } from '../sim/breakables';
-import { elapsedSeconds, penaltySeconds, type World } from '../sim/world';
+import { elapsedSeconds, type World } from '../sim/world';
+
+/** What the results card needs to know about personal bests. */
+export interface RunRecord {
+  previous: number | undefined;
+  isNew: boolean;
+}
 
 /** DOM overlay. Reads world state each frame and reacts to sim events. */
 export class Hud {
@@ -11,16 +20,27 @@ export class Hud {
   private readonly clock: HTMLDivElement;
   private readonly list: HTMLDivElement;
   private readonly toast: HTMLDivElement;
-  private readonly prompt: HTMLDivElement;
+  private readonly intro: HTMLDivElement;
+  private readonly count: HTMLDivElement;
   private readonly results: HTMLDivElement;
+  private readonly patience: HTMLDivElement;
+  private readonly alert: HTMLDivElement;
+  private readonly danger: HTMLDivElement;
   private shownBasketSize = -1;
+  private shownStrikes = -1;
+  private alertTimer = 0;
   private toastTimer = 0;
+  /** Pending timers for the intro/countdown/receipt sequences; cleared on reset. */
+  private timers: number[] = [];
+  /** An item that just landed in the basket: its list row bounces when drawn. */
+  private flash: string | undefined;
 
   /** icons: item id → image URL (rendered thumbnails). */
   constructor(
     root: HTMLElement,
     private readonly level: LevelData,
     private readonly icons: ReadonlyMap<string, string> = new Map(),
+    private readonly sfx?: Sfx,
   ) {
     root.innerHTML = '';
     const name = el('div', 'hud-level', level.name);
@@ -28,46 +48,130 @@ export class Hud {
     this.zone = el('div', 'hud-zone', '');
     this.list = el('div', 'hud-list', '');
     this.toast = el('div', 'hud-toast', '');
-    this.prompt = el('div', 'hud-prompt', 'Move to start the clock');
+    this.intro = el('div', 'hud-intro', '');
+    this.count = el('div', 'hud-count', '');
     this.results = el('div', 'hud-results', '');
-    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · M map · R restart · 1 / 2 store');
-    root.append(name, this.clock, this.zone, this.list, this.toast, this.prompt, this.results, help);
+    this.patience = el('div', 'hud-patience', '');
+    this.alert = el('div', 'hud-alert', '');
+    this.danger = el('div', 'hud-danger', '');
+    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · M map · N sound · R restart · 1 / 2 store');
+    root.append(this.danger, name, this.clock, this.patience, this.zone, this.alert, this.list, this.toast, this.intro, this.count, this.results, help);
   }
 
   reset(world: World): void {
+    this.timers.forEach((t) => clearTimeout(t));
+    this.timers = [];
     this.zone.style.visibility = 'hidden';
-    this.prompt.style.display = '';
     this.results.style.display = 'none';
+    this.count.innerHTML = '';
     this.toast.classList.remove('show');
+    this.list.classList.add('hidden');
+    this.alert.classList.remove('show');
+    this.danger.classList.remove('on');
     this.shownBasketSize = -1;
+    this.shownStrikes = -1;
+    this.flash = undefined;
     this.update(world);
   }
 
+  /** The shopping list, big and centred, before the run. Dismissed by startCountdown(). */
+  showIntro(world: World, best: number | undefined): void {
+    this.intro.innerHTML = '';
+    this.intro.className = 'hud-intro';
+    const card = el('div', 'hud-intro-card', '');
+    card.append(el('div', 'store', this.level.name), el('div', 'title', 'Your shopping list'));
+    const items = el('div', 'items', '');
+    for (const id of world.shoppingList) {
+      const tile = el('div', 'item', '');
+      const icon = el('div', 'icon', '');
+      const url = this.icons.get(id);
+      if (url) icon.style.backgroundImage = `url(${url})`;
+      tile.append(icon, el('div', 'name', id), el('div', 'sub', CATALOG[id]?.kind ?? ''));
+      items.append(tile);
+    }
+    card.append(
+      items,
+      el('div', 'rules', `Grab only what's on the list: anything else costs +${PENALTY_TUNING.extra} s at checkout.`),
+      el('div', 'meta', `par ${formatTime(this.level.parTime, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
+      el('div', 'hint', 'Press Space or start moving'),
+    );
+    this.intro.append(card);
+    this.intro.style.display = '';
+  }
+
+  /** The list card flies to its corner, then 3, 2, 1, go. onGo fires on "go". */
+  startCountdown(onGo: () => void): void {
+    this.intro.classList.add('leaving');
+    this.later(450, () => {
+      this.intro.style.display = 'none';
+      this.list.classList.remove('hidden');
+      pop(this.list);
+    });
+    const beat = 450;
+    [3, 2, 1, 0].forEach((n, i) => {
+      this.later(beat * (i + 1), () => {
+        this.count.innerHTML = '';
+        this.count.append(el('div', n ? 'num' : 'num go', n ? String(n) : 'Kör!'));
+        this.sfx?.count(n);
+        if (n === 0) {
+          onGo();
+          this.later(600, () => (this.count.innerHTML = ''));
+        }
+      });
+    });
+  }
+
   update(world: World): void {
-    const penalty = penaltySeconds(world);
-    const penaltyTag = penalty > 0 && world.phase !== 'finished' ? `<em>+${penalty} s</em>` : '';
+    // Extras aren't charged until checkout, but show what they'll cost.
+    const pending = world.phase === 'running' ? extraItems(world.shoppingList, world.basket).length * PENALTY_TUNING.extra : 0;
+    const penaltyTag = pending > 0 ? `<em>+${pending} s</em>` : '';
     this.clock.innerHTML = `${formatTime(elapsedSeconds(world))}${penaltyTag}<span>par ${formatTime(this.level.parTime, false)}</span>`;
     if (world.basket.length !== this.shownBasketSize) {
       this.shownBasketSize = world.basket.length;
       this.renderList(world);
     }
+    if (world.complaints.strikes !== this.shownStrikes) {
+      this.shownStrikes = world.complaints.strikes;
+      this.renderPatience(world.complaints.strikes);
+    }
+    const chased = world.phase === 'running' && world.staff.some((s) => s.state === 'chase');
+    this.danger.classList.toggle('on', chased);
   }
 
-  onEvent(e: SimEvent, world: World): void {
+  /** Pips that fill red with each strike; a complaint once they're full. */
+  private renderPatience(strikes: number): void {
+    const limit = STAFF_TUNING.strikesForComplaint;
+    this.patience.innerHTML = '';
+    this.patience.classList.toggle('full', strikes >= limit);
+    this.patience.append(el('span', 'label', strikes >= limit ? 'Complaint made' : 'Patience'));
+    const pips = el('span', 'pips', '');
+    for (let i = 0; i < limit; i++) pips.append(el('span', `pip${i < strikes ? ' used' : ''}${i === strikes - 1 ? ' fresh' : ''}`, ''));
+    this.patience.append(pips);
+    if (strikes > limit) this.patience.append(el('span', 'more', `+${strikes - limit}`));
+  }
+
+  /** Big banner across the top: complaints and staff sightings. */
+  private showAlert(text: string, tone: 'bad' | 'calm'): void {
+    this.alert.textContent = text;
+    this.alert.className = `hud-alert show ${tone}`;
+    clearTimeout(this.alertTimer);
+    this.alertTimer = window.setTimeout(() => this.alert.classList.remove('show'), 2600);
+  }
+
+  onEvent(e: SimEvent, world: World, record?: RunRecord): void {
     switch (e.type) {
       case 'zoneEntered':
         this.zone.textContent = this.level.zoneDefs[e.zoneId]?.name ?? e.zoneId;
         this.zone.style.visibility = 'visible';
         pop(this.zone);
         break;
-      case 'runStarted':
-        this.prompt.style.display = 'none';
-        break;
       case 'itemPicked':
+        this.flash = e.itemId;
         this.showToast(
           e.onList ? `Got ${e.itemId}!` : `Oops, ${e.itemId} isn't on your list (+${PENALTY_TUNING.extra} s at checkout)`,
           e.onList ? 'good' : 'bad',
         );
+        if (!e.onList) pop(this.clock);
         break;
       case 'itemReturned':
         this.showToast(`Put ${e.itemId} back. No charge!`, 'good');
@@ -76,14 +180,26 @@ export class Hud {
         this.showToast(`You still need: ${e.missing.join(', ')}`, 'bad');
         break;
       case 'runFinished':
-        this.showResults(world, e.seconds, e.total);
-        break;
-      case 'broke':
-        this.showToast(`${BROKE_LINES[world.tick % BROKE_LINES.length]} +${e.penalty} s`, 'bad');
-        pop(this.clock);
+        this.showResults(world, e.seconds, e.total, record);
         break;
       case 'swarm':
         this.showToast(SWARM_LINES[world.tick % SWARM_LINES.length], 'bad');
+        break;
+      case 'strike':
+        if (e.strikes < e.limit) this.showToast(`${STRIKE_LINES[e.strikes % STRIKE_LINES.length]} (${e.limit - e.strikes} more and they'll complain)`, 'bad');
+        pop(this.patience);
+        break;
+      case 'complaint':
+        this.showAlert(e.staff === 1 ? 'Someone complained! Staff are coming to show you out.' : 'Another complaint! More staff on the floor.', 'bad');
+        break;
+      case 'staffSpotted':
+        this.showAlert('Spotted! Run!', 'bad');
+        break;
+      case 'staffLost':
+        if (!world.staff.some((s) => s.state === 'chase')) this.showAlert('You lost them… for now.', 'calm');
+        break;
+      case 'caught':
+        this.showCaught(e.seconds);
         break;
     }
   }
@@ -92,22 +208,28 @@ export class Hud {
     const missing = missingItems(world.shoppingList, world.basket);
     const stillNeeded = new Map<string, number>();
     for (const id of missing) stillNeeded.set(id, (stillNeeded.get(id) ?? 0) + 1);
+    const flash = this.flash;
+    this.flash = undefined;
 
     this.list.innerHTML = '';
     this.list.append(el('div', 'hud-list-title', 'Shopping list'));
+    let flashed = false;
     for (const id of world.shoppingList) {
       const left = stillNeeded.get(id) ?? 0;
       const done = left === 0;
       if (!done) stillNeeded.set(id, left - 1);
-      this.list.append(this.itemRow(id, done ? 'done' : '', done ? '✓' : ''));
+      const bounce = done && id === flash && !flashed;
+      if (bounce) flashed = true;
+      this.list.append(this.itemRow(id, `${done ? 'done' : ''}${bounce ? ' flash' : ''}`, done ? '✓' : ''));
     }
 
     const extras = extraItems(world.shoppingList, world.basket);
     if (extras.length) {
       this.list.append(el('div', 'hud-list-title extra', 'Not on the list'));
-      for (const id of extras) {
-        this.list.append(this.itemRow(id, 'extra', '+'));
-      }
+      extras.forEach((id, i) => {
+        const bounce = !flashed && id === flash && i === extras.lastIndexOf(id);
+        this.list.append(this.itemRow(id, `extra${bounce ? ' flash' : ''}`, '+'));
+      });
     }
   }
 
@@ -131,42 +253,98 @@ export class Hud {
     this.toastTimer = window.setTimeout(() => this.toast.classList.remove('show'), 1800);
   }
 
-  private showResults(world: World, seconds: number, total: number): void {
+  /**
+   * Checkout: the receipt prints line by line (beep, beep), the total lands
+   * (ka-ching), then the stars, then the personal best.
+   */
+  private showResults(world: World, seconds: number, total: number, record?: RunRecord): void {
     const par = this.level.parTime;
     const diff = total - par;
+    const stars = starsFor(total, par);
     this.results.innerHTML = '';
+    this.toast.classList.remove('show');
     const card = el('div', 'hud-results-card', '');
-    card.append(
-      el('div', 'title', diff <= 0 ? 'Under par!' : 'Klart!'),
-      el('div', 'time', formatTime(total)),
-      el('div', 'par', `par ${formatTime(par, false)} · ${diff <= 0 ? '−' : '+'}${formatTime(Math.abs(diff))}`),
-    );
-
-    // The receipt: clock time, then every penalty line.
+    card.append(el('div', 'title', 'Kassa'));
     const receipt = el('div', 'receipt', '');
-    const line = (label: string, value: string, cls = '') => {
-      const row = el('div', `receipt-row ${cls}`, '');
-      row.append(el('span', '', label), el('span', '', value));
-      receipt.append(row);
-    };
-    line('Time in store', formatTime(seconds));
-    if (world.penalties.length === 0) line('No breakages, no extras', 'Disciplined!', 'clean');
-    for (const p of world.penalties) {
-      line(p.reason === 'broke' ? `Broke ${p.what}` : `Extra: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty');
-    }
-    line('Total', formatTime(total), 'total');
-    card.append(receipt, el('div', 'again', 'Press R to go again'));
-
+    card.append(receipt);
     this.results.append(card);
     this.results.style.display = '';
+
+    const lines: [string, string, string][] = [['Time in store', formatTime(seconds), '']];
+    if (world.penalties.length === 0) lines.push(['No extras', 'Disciplined!', 'clean']);
+    for (const p of world.penalties) lines.push([`Extra: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty']);
+
+    const STEP = 320;
+    let t = 350;
+    for (const [label, value, cls] of lines) {
+      this.later(t, () => {
+        const row = el('div', `receipt-row ${cls}`, '');
+        row.append(el('span', '', label), el('span', '', value));
+        receipt.append(row);
+        this.sfx?.beep();
+      });
+      t += STEP;
+    }
+    this.later(t, () => {
+      const row = el('div', 'receipt-row total', '');
+      row.append(el('span', '', 'Total'), el('span', '', formatTime(total)));
+      receipt.append(row);
+      card.querySelector('.title')!.textContent = diff <= 0 ? 'Under par!' : 'Klart!';
+      card.append(
+        el('div', 'time', formatTime(total)),
+        el('div', 'par', `par ${formatTime(par, false)} · ${diff <= 0 ? '−' : '+'}${formatTime(Math.abs(diff))}`),
+      );
+      this.sfx?.chaching();
+    });
+    t += STEP * 1.6;
+
+    const starRow = el('div', 'stars', '');
+    this.later(t, () => card.append(starRow));
+    for (let i = 0; i < 3; i++) {
+      this.later(t + i * 260, () => {
+        const lit = i < stars;
+        starRow.append(el('span', lit ? 'star lit' : 'star', '★'));
+        if (lit) this.sfx?.star(i);
+      });
+    }
+    t += 3 * 260 + 200;
+
+    this.later(t, () => {
+      if (record?.isNew) {
+        card.append(el('div', 'best new', record.previous === undefined ? 'First visit: new best!' : `New best! (was ${formatTime(record.previous)})`));
+        this.sfx?.fanfare();
+      } else if (record?.previous !== undefined) {
+        card.append(el('div', 'best', `Your best: ${formatTime(record.previous)}`));
+      }
+      card.append(el('div', 'again', 'Press R to go again'));
+    });
+  }
+
+  private showCaught(seconds: number): void {
+    this.results.innerHTML = '';
     this.toast.classList.remove('show');
+    this.alert.classList.remove('show');
+    this.danger.classList.remove('on');
+    const card = el('div', 'hud-results-card caught', '');
+    card.append(
+      el('div', 'stamp', 'Escorted out'),
+      el('div', 'title', 'Thank you for visiting!'),
+      el('div', 'par', `Staff walked you to the exit after ${formatTime(seconds)}. Your shopping stays here.`),
+    );
+    this.results.append(card);
+    this.results.style.display = '';
+    this.later(700, () => card.append(el('div', 'again', 'Press R to try again (gently this time)')));
+  }
+
+  private later(ms: number, fn: () => void): void {
+    this.timers.push(window.setTimeout(fn, ms));
   }
 }
 
-const BROKE_LINES = ['You broke it, you bought it!', "Crash! That's going on your bill.", 'Oops. Clean-up in aisle 5!', 'Smash!'];
+const STRIKE_LINES = ['Ow!', 'Watch it!', 'Rude!', 'Hey, I was looking at that!', 'Excuse me?!', 'Unbelievable.'];
 const SWARM_LINES = ['Hey! Watch the kids!', 'Excuse YOU!', 'Are you okay, sweetie?', 'Some people!'];
 
-function formatTime(seconds: number, tenths = true): string {
+export function formatTime(seconds: number, tenths = true): string {
   const m = Math.floor(seconds / 60);
   const s = seconds - m * 60;
   const ss = tenths ? s.toFixed(1).padStart(4, '0') : Math.floor(s).toString().padStart(2, '0');

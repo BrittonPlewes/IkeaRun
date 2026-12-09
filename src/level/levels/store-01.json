@@ -9,14 +9,14 @@
     "#....==.........==.........==.......v..#",
     "#....==.........==.........==.......v..#",
     "#...................................v..#",
-    "######s#######d#######d#####d#####..v..#",
+    "######s#######d#######s#####d#####..v..#",
     "#.......==........==..........==....v..#",
     "#.......==........==..........==....v..#",
     "#..v<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<..#",
     "#..v.........==........==........==....#",
     "#..v.........==........==........==....#",
     "#..v...................................#",
-    "#..v..######d#######d#########s####d####",
+    "#..v..######d#######d#########s####s####",
     "#..v.....==.......==.......==..........#",
     "#..v.....==.......==.......==..........#",
     "#..v...................................#",
@@ -302,118 +302,118 @@
       "count": 2
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 8,
       "y": 2,
-      "kind": "vase"
+      "item": "VOLMÅ"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 22,
       "y": 2,
-      "kind": "lamp"
+      "item": "SKIMLA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 15,
       "y": 4,
-      "kind": "tower"
+      "item": "GLÖTTA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 29,
       "y": 4,
-      "kind": "plates"
+      "item": "PLINKA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 33,
       "y": 6,
-      "kind": "lamp"
+      "item": "SKIMLA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 38,
       "y": 6,
-      "kind": "vase"
+      "item": "VOLMÅ"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 32,
       "y": 9,
-      "kind": "plates"
+      "item": "PLINKA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 20,
       "y": 9,
-      "kind": "vase"
+      "item": "VOLMÅ"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 22,
       "y": 12,
-      "kind": "lamp"
+      "item": "SKIMLA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 12,
       "y": 11,
-      "kind": "vase"
+      "item": "VOLMÅ"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 7,
       "y": 9,
-      "kind": "plates"
+      "item": "PLINKA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 31,
       "y": 13,
-      "kind": "tower"
+      "item": "GLÖTTA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 5,
       "y": 14,
-      "kind": "lamp"
+      "item": "SKIMLA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 31,
       "y": 15,
-      "kind": "vase"
+      "item": "VOLMÅ"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 26,
       "y": 16,
-      "kind": "plates"
+      "item": "PLINKA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 20,
       "y": 16,
-      "kind": "lamp"
+      "item": "SKIMLA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 16,
       "y": 19,
-      "kind": "tower"
+      "item": "GLÖTTA"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 10,
       "y": 19,
-      "kind": "vase"
+      "item": "VOLMÅ"
     },
     {
-      "type": "breakable",
+      "type": "floorItem",
       "x": 38,
       "y": 17,
-      "kind": "plates"
+      "item": "PLINKA"
     }
   ],
   "shoppingList": [

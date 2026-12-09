@@ -13,14 +13,28 @@ const AISLE_WEIGHT = 0.6;
  * Manhattan staircases). Unreachable or solid tiles get Infinity.
  */
 export function computeExitDistance(grid: Grid): Float64Array {
+  const exits: number[] = [];
+  for (let i = 0; i < grid.tiles.length; i++) if (grid.tiles[i] === Tile.Exit) exits.push(i);
+  return computeDistanceField(grid, exits, SECRET_COST);
+}
+
+/**
+ * Walking distance from the nearest source tile for every walkable tile.
+ * secretCost: extra cost to step into a secret passage (Infinity: never).
+ * Writes into `out` if given (must be width × height long).
+ */
+export function computeDistanceField(
+  grid: Grid,
+  sources: readonly number[],
+  secretCost: number,
+  out: Float64Array = new Float64Array(grid.width * grid.height),
+): Float64Array {
   const { width, height } = grid;
-  const dist = new Float64Array(width * height).fill(Infinity);
+  const dist = out.fill(Infinity);
   const heap = new MinHeap();
-  for (let i = 0; i < dist.length; i++) {
-    if (grid.tiles[i] === Tile.Exit) {
-      dist[i] = 0;
-      heap.push(i, 0);
-    }
+  for (const i of sources) {
+    dist[i] = 0;
+    heap.push(i, 0);
   }
   while (heap.size) {
     const [i, d] = heap.pop();
@@ -35,7 +49,7 @@ export function computeExitDistance(grid: Grid): Float64Array {
       // No cutting corners: both orthogonal steps must be open.
       if (diagonal && (isSolid(grid, col + dx, row) || isSolid(grid, col, row + dy))) continue;
       const j = r * width + c;
-      const nd = d + (grid.tiles[j] === Tile.Secret ? SECRET_COST : diagonal ? Math.SQRT2 : 1);
+      const nd = d + (grid.tiles[j] === Tile.Secret ? secretCost : diagonal ? Math.SQRT2 : 1);
       if (nd < dist[j]) {
         dist[j] = nd;
         heap.push(j, nd);
@@ -45,7 +59,7 @@ export function computeExitDistance(grid: Grid): Float64Array {
   return dist;
 }
 
-const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
+export const EIGHT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /**
  * Per-tile unit vector for shoppers, [x, y] pairs: "downhill" toward the exit

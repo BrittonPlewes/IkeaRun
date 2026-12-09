@@ -27,6 +27,10 @@ export const PLAYER_TUNING = {
   staggerControl: 0.25,
   /** Extra distance beyond the body at which touching a shelf picks from it. */
   pickupReach: 0.1,
+  /** Each large item you carry takes this fraction off your top speed... */
+  carrySlowPerLarge: 0.06,
+  /** ...down to this. */
+  carrySlowMin: 0.82,
 } as const;
 
 /** A stocked shelf tile. Items are taken from (and returned to) the end of `stock`. */

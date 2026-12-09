@@ -1,5 +1,3 @@
-import type { BreakableKind } from './breakables';
-
 /**
  * Things that happened during a sim step. Rendering, UI and audio react to
  * these; they never write back into sim state.
@@ -7,16 +5,26 @@ import type { BreakableKind } from './breakables';
 export type SimEvent =
   | { type: 'zoneEntered'; zoneId: string }
   | { type: 'runStarted' }
-  | { type: 'itemPicked'; itemId: string; shelf: number; onList: boolean }
+  /** from/index: the display (shelf index) or floor item it came from; x, y: where that is. */
+  | { type: 'itemPicked'; itemId: string; onList: boolean; from: 'shelf' | 'floor'; index: number; x: number; y: number }
   /** An extra put back on a display that keeps several of them. */
-  | { type: 'itemReturned'; itemId: string; shelf: number }
+  | { type: 'itemReturned'; itemId: string; shelf: number; x: number; y: number }
   | { type: 'checkoutBlocked'; missing: string[] }
-  /** seconds: raw clock; penalty: seconds added for breakages and extras; total: what counts against par. */
+  /** seconds: raw clock; penalty: seconds added for extras; total: what counts against par. */
   | { type: 'runFinished'; seconds: number; penalty: number; total: number }
-  /** Something fragile shattered (always the player's fault). */
-  | { type: 'broke'; index: number; kind: BreakableKind; x: number; y: number; penalty: number }
   /** The player hit a shopper hard. Position is the shopper's. */
-  | { type: 'bump'; strength: number; x: number; y: number }
+  | { type: 'bump'; npc: number; strength: number; x: number; y: number }
+  /** A bump that counts toward a complaint. strikes: so far; limit: complaint at this many. */
+  | { type: 'strike'; strikes: number; limit: number }
+  /** Somebody complained: staff are on their way (staff: how many are now being sent in total). */
+  | { type: 'complaint'; staff: number }
+  /** A staff member walked onto the floor. */
+  | { type: 'staffArrived'; index: number; x: number; y: number }
+  /** A staff member saw the player (chase on) or lost them (searching). */
+  | { type: 'staffSpotted'; index: number }
+  | { type: 'staffLost'; index: number }
+  /** Staff caught the player: the run is over. */
+  | { type: 'caught'; seconds: number }
   /** The player pushed into a disguise that turned out to be just furniture. */
   | { type: 'thud'; col: number; row: number }
   /** The player bumped a child; their group is crowding around. */

@@ -24,6 +24,8 @@ collect listed items, exit fast, avoid breaking/buying extras.
 
 ## Gameplay mechanics
 - Large groups of oblivious slow moving people are the main obstacle.
+- Bumping into too many people makes someone complain; store staff then hunt you down to escort you out.
+  Evade them (they don't know the secret passages) and you can still finish.
 - Showroom should be maze-like but linear, grouped by department (kitchen/bedroom/livingroom/etc), and have secret shortcuts if you know where to look.
 ## Decisions (v1 scope)
 - Pickup: automatic on contact. (Future: bin-search mini-game for specific color/size variants.)
@@ -32,5 +34,6 @@ collect listed items, exit fast, avoid breaking/buying extras.
 - Physics: hand-rolled 2D (circles vs grid tiles), no physics library.
 - Shortcuts: disguised among ordinary set dressing (closets, doors, curtains). Plenty of decoys
   that lead nowhere, so a real shortcut isn't obvious unless you know it.
-- Win condition: finish under par time (no hard fail).
+- Win condition: finish under par time. Only hard fail: getting caught by staff after a complaint.
+- Nothing breaks on foot; damaging things is saved for the cart.
 - Input: keyboard only.

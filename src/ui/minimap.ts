@@ -74,6 +74,11 @@ export class Minimap {
       dot(ctx, s.col + 0.5, s.row + 0.5, 0.55, hex(CATALOG[top]?.color ?? 0xffffff), '#ffd166', 0.22);
     }
 
+    // Staff: red dots (with a ring while they're chasing you).
+    for (const st of world.staff) {
+      dot(ctx, st.pos.x, st.pos.y, 0.6, hex(COLORS.staffVest), st.state === 'chase' ? hex(COLORS.alert) : '#fffaf2', st.state === 'chase' ? 0.35 : 0.18);
+    }
+
     // You: a view wedge in the camera's direction, then your arrow.
     const p = world.player.pos;
     ctx.fillStyle = 'rgba(255, 250, 242, 0.25)';

@@ -2,7 +2,9 @@ const FORWARD = ['KeyW', 'ArrowUp'];
 const BACK = ['KeyS', 'ArrowDown'];
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
-const HANDLED = new Set([...FORWARD, ...BACK, ...LEFT, ...RIGHT]);
+/** Every movement key. */
+export const MOVE_KEYS = [...FORWARD, ...BACK, ...LEFT, ...RIGHT];
+const HANDLED = new Set([...MOVE_KEYS, 'Space']);
 
 /** Movement relative to the camera: forward is "up the screen". Length <= 1. */
 export interface LocalMove {
@@ -38,5 +40,17 @@ export class Keyboard {
   /** True once per physical key press (key repeat is ignored). */
   consumePress(code: string): boolean {
     return this.pressed.delete(code);
+  }
+
+  /** True if any of these keys was pressed (consumes them all). */
+  consumeAny(codes: readonly string[]): boolean {
+    let any = false;
+    for (const c of codes) any = this.pressed.delete(c) || any;
+    return any;
+  }
+
+  /** Forget presses nobody asked about yet (e.g. movement presses from the last run). */
+  clearPresses(): void {
+    this.pressed.clear();
   }
 }

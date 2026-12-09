@@ -61,7 +61,7 @@ describe('pickup on contact', () => {
     run(w, { moveX: 1, moveY: 0 }, 0.6);
     run(w, { moveX: -1, moveY: 0 }, 0.4); // step away
     const events = allEvents(w, { moveX: 1, moveY: 0 }, 0.6); // touch again
-    expect(events).toContainEqual({ type: 'itemPicked', itemId: 'BLÖRKA', shelf: 0, onList: false });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'itemPicked', itemId: 'BLÖRKA', from: 'shelf', index: 0, onList: false }));
     expect(w.basket).toEqual(['BLÖRKA', 'BLÖRKA']);
   });
 });
