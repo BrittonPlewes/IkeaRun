@@ -5,7 +5,8 @@ import type { Vec2 } from './vec';
  * A single product standing loose on the floor (a vase by a wall, a lamp in a
  * corner). Solid until picked up. Touching one is like touching a display: it
  * comes with you instantly if it's on your list, otherwise after a brief linger.
- * Bumping it only makes it rock; nothing breaks on foot.
+ * Bumping it only makes it rock; nothing breaks on foot. A cart is another
+ * matter: `onHit` decides whether an impact smashes it.
  */
 export interface FloorItem {
   pos: Vec2;
@@ -39,17 +40,20 @@ export function createFloorItems(defs: readonly FloorItemDef[]): FloorItem[] {
   return defs.map((d) => ({ pos: { x: d.pos.x, y: d.pos.y }, itemId: d.itemId, radius: d.radius, taken: false, wobble: 0, knockDir: 0 }));
 }
 
+/** Return true if this impact destroys the item (the body then carries on through). */
+export type FloorHit = (item: FloorItem, index: number, body: Body, closing: number) => boolean;
+
 /** Bodies vs standing floor items: immovable, a little bouncy, and they rock when knocked. */
-export function resolveFloorItems(items: readonly FloorItem[], bodies: readonly Body[], dt: number): void {
+export function resolveFloorItems(items: readonly FloorItem[], bodies: readonly Body[], dt: number, onHit?: FloorHit): void {
   const t = FLOOR_ITEM_TUNING;
-  for (const f of items) {
-    if (f.taken) continue;
+  items.forEach((f, i) => {
+    if (f.taken) return;
     f.wobble = Math.max(0, f.wobble - t.wobbleDecay * dt);
-    for (const body of bodies) push(f, body);
-  }
+    for (const body of bodies) if (!f.taken) push(f, i, body, onHit);
+  });
 }
 
-function push(f: FloorItem, body: Body): void {
+function push(f: FloorItem, index: number, body: Body, onHit?: FloorHit): void {
   let nx = body.pos.x - f.pos.x;
   let ny = body.pos.y - f.pos.y;
   const minD = f.radius + body.radius;
@@ -64,6 +68,11 @@ function push(f: FloorItem, body: Body): void {
     ny = 0;
   }
   const t = FLOOR_ITEM_TUNING;
+  const closing0 = -(body.vel.x * nx + body.vel.y * ny);
+  if (onHit?.(f, index, body, closing0)) {
+    f.taken = true;
+    return;
+  }
   body.pos.x = f.pos.x + nx * minD;
   body.pos.y = f.pos.y + ny * minD;
   const closing = -(body.vel.x * nx + body.vel.y * ny); // > 0: moving into it

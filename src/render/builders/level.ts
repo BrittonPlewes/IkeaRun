@@ -4,8 +4,13 @@ import type { ParsedLevel } from '../../level/loader';
 import { COLORS, ZONE_COLORS } from '../palette';
 import { BoxBatch } from './batch';
 import { buildDepartmentSigns } from './dept-signs';
-import { addDisplayFurniture, addPlainShelving } from './displays';
+import { addDisplayFurniture, addPlainRack, addPlainShelving } from './displays';
 import { addProp } from './props';
+import { buildCarpets } from './carpets';
+import { FLOOR_PATTERN, floorTexture, type FloorPattern } from './textures';
+import { buildWallPosters } from './wall-posters';
+import { buildWalls } from './walls';
+import { planCarpets, planWallPosters, wallCornerMask } from '../dressing';
 
 import { WALL_HEIGHT } from './level-constants';
 
@@ -27,28 +32,44 @@ export function buildLevel(level: ParsedLevel): THREE.Group {
     if (grid.flow[i] !== Dir.None) cells.arrow.push(i);
   }
 
-  const zoneColors = (i: number) => ZONE_COLORS[data.zoneDefs[grid.zoneIds[grid.zones[i]]].palette];
+  const zoneDefOf = (i: number) => data.zoneDefs[grid.zoneIds[grid.zones[i]]];
+  const zoneColors = (i: number) => ZONE_COLORS[zoneDefOf(i).palette];
   const colOf = (i: number) => i % grid.width;
   const rowOf = (i: number) => Math.floor(i / grid.width);
   const m = new THREE.Matrix4();
   const color = new THREE.Color();
 
-  // Floor: checkerboard in each zone's two floor tones.
-  const floor = instanced(new THREE.BoxGeometry(1, 0.1, 1), lambert(0xffffff), cells.floor.length, { receive: true });
-  cells.floor.forEach((i, k) => {
-    m.makeTranslation(colOf(i) + 0.5, -0.05, rowOf(i) + 0.5);
-    floor.setMatrixAt(k, m);
-    const z = zoneColors(i);
-    const isExit = grid.tiles[i] === Tile.Exit;
-    floor.setColorAt(k, color.setHex(isExit ? COLORS.exit : (colOf(i) + rowOf(i)) % 2 ? z.floorA : z.floorB));
-  });
-  group.add(floor);
+  // Floor: checkerboard in each zone's two floor tones, with a subtle pattern
+  // per department (planks, tiles, concrete). Rounded wall corners leave a
+  // bit of floor showing, so those wall tiles get floor too, borrowed from a neighbour.
+  const patternOf = (i: number): FloorPattern => (zoneDefOf(i).shelving === 'rack' ? 'concrete' : FLOOR_PATTERN[zoneDefOf(i).palette]);
+  const floorTiles: { i: number; src: number }[] = cells.floor.map((i) => ({ i, src: i }));
+  for (const i of cells.wall) {
+    if (!wallCornerMask(grid, colOf(i), rowOf(i))) continue;
+    const src = [i - 1, i + 1, i - grid.width, i + grid.width].find((j) => j >= 0 && j < grid.tiles.length && grid.tiles[j] !== Tile.Wall && Math.abs(colOf(j) - colOf(i)) <= 1);
+    if (src !== undefined) floorTiles.push({ i, src });
+  }
+  const byPattern = new Map<FloorPattern, { i: number; src: number }[]>();
+  for (const t of floorTiles) {
+    const pat = patternOf(t.src);
+    byPattern.set(pat, [...(byPattern.get(pat) ?? []), t]);
+  }
+  const floorGeo = new THREE.BoxGeometry(1, 0.1, 1);
+  for (const [pat, tiles] of byPattern) {
+    const floor = instanced(floorGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, map: floorTexture(pat) }), tiles.length, { receive: true });
+    tiles.forEach(({ i, src }, k) => {
+      m.makeTranslation(colOf(i) + 0.5, -0.05, rowOf(i) + 0.5);
+      floor.setMatrixAt(k, m);
+      const z = zoneColors(src);
+      const isExit = grid.tiles[src] === Tile.Exit;
+      floor.setColorAt(k, color.setHex(isExit ? COLORS.exit : (colOf(i) + rowOf(i)) % 2 ? z.floorA : z.floorB));
+    });
+    group.add(floor);
+  }
 
-  const walls = instanced(new THREE.BoxGeometry(1, WALL_HEIGHT, 1), lambert(COLORS.wall), cells.wall.length, { cast: true, receive: true });
-  cells.wall.forEach((i, k) => {
-    walls.setMatrixAt(k, m.makeTranslation(colOf(i) + 0.5, WALL_HEIGHT / 2, rowOf(i) + 0.5));
-  });
-  group.add(walls);
+  group.add(buildWalls(grid, cells.wall));
+  group.add(buildCarpets(planCarpets(level)));
+  group.add(buildWallPosters(planWallPosters(level)));
 
   // Shelving tiles: stocked ones get their display (pedestal, shelf unit, bin,
   // floor platform); the rest are open shelving with filler that isn't for sale.
@@ -64,7 +85,9 @@ export function buildLevel(level: ParsedLevel): THREE.Group {
   for (const i of cells.shelf) {
     const style = displays.get(i);
     if (style) addDisplayFurniture(furniture, style, colOf(i) + 0.5, rowOf(i) + 0.5, zoneColors(i));
-    else if (!underProps.has(i)) addPlainShelving(furniture, colOf(i) + 0.5, rowOf(i) + 0.5, zoneColors(i), i + 1);
+    else if (underProps.has(i)) continue;
+    else if (data.zoneDefs[grid.zoneIds[grid.zones[i]]].shelving === 'rack') addPlainRack(furniture, colOf(i) + 0.5, rowOf(i) + 0.5, i + 1);
+    else addPlainShelving(furniture, colOf(i) + 0.5, rowOf(i) + 0.5, zoneColors(i), i + 1);
   }
   group.add(furniture.build(), propMeshes);
   group.add(buildDepartmentSigns(level));

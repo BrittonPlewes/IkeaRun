@@ -1,5 +1,5 @@
 import type { DisplayStyle } from '../../level/catalog';
-import { COLORS, type ZoneColors } from '../palette';
+import { COLORS, FURNITURE, type ZoneColors } from '../palette';
 import type { BoxBatch } from './batch';
 
 /**
@@ -24,6 +24,9 @@ export const DISPLAY_SIZES = {
   /** Top surface of each shelf board, bottom to top. */
   boards: [0.04, 0.42, 0.8, 1.18] as readonly number[],
   shelfHeight: 1.2,
+  /** Warehouse racking: pallet on the floor, beams above. */
+  rackHeight: 1.75,
+  rackBeams: [0.85, 1.4] as readonly number[],
   binHeight: 0.36,
   binFloor: 0.08,
   platform: 0.06,
@@ -63,6 +66,57 @@ export function addDisplayFurniture(batch: BoxBatch, style: DisplayStyle, cx: nu
     case 'floor':
       batch.addOnFloor(cx, 0, cz, 0.94, S.platform, 0.94, BOARD);
       break;
+    case 'rack':
+      addRackFrame(batch, cx, cz);
+      addPallet(batch, cx, cz);
+      // Overstock up top, not for sale.
+      addRackFiller(batch, cx, cz, Math.floor(cx * 7 + cz * 13));
+      break;
+    case 'pallet':
+      addPallet(batch, cx, cz);
+      break;
+  }
+}
+
+/** Plain warehouse racking: overstock boxes on every level. */
+export function addPlainRack(batch: BoxBatch, cx: number, cz: number, seed: number): void {
+  addRackFrame(batch, cx, cz);
+  addPallet(batch, cx, cz);
+  const rand = seeded(seed);
+  const n = 1 + Math.floor(rand() * 2);
+  for (let i = 0; i < n; i++) {
+    const h = 0.12 + rand() * 0.14;
+    batch.addOnFloor(cx + (rand() - 0.5) * 0.1, DISPLAY_SIZES.platform + 0.06 + i * 0.3, cz + (rand() - 0.5) * 0.1, 0.8, h, 0.5 + rand() * 0.3, rand() < 0.5 ? COLORS.cardboard : COLORS.cardboardDark, (rand() - 0.5) * 0.15);
+  }
+  addRackFiller(batch, cx, cz, seed);
+}
+
+function addRackFrame(batch: BoxBatch, cx: number, cz: number): void {
+  const S = DISPLAY_SIZES;
+  const half = 0.45;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) batch.addOnFloor(cx + sx * half, 0, cz + sz * half, 0.07, S.rackHeight, 0.07, COLORS.rackUpright);
+  for (const y of S.rackBeams) {
+    for (const sz of [-1, 1]) batch.addOnFloor(cx, y - 0.07, cz + sz * half, 0.96, 0.07, 0.05, COLORS.rackBeam);
+    batch.addOnFloor(cx, y - 0.04, cz, 0.9, 0.03, 0.9, BOARD);
+  }
+}
+
+function addPallet(batch: BoxBatch, cx: number, cz: number): void {
+  batch.addOnFloor(cx, 0, cz, 0.86, DISPLAY_SIZES.platform, 0.86, COLORS.pallet);
+}
+
+function addRackFiller(batch: BoxBatch, cx: number, cz: number, seed: number): void {
+  const rand = seeded(seed);
+  for (const y of DISPLAY_SIZES.rackBeams) {
+    let x = -0.4;
+    while (x < 0.3) {
+      const w = 0.2 + rand() * 0.25;
+      if (rand() < 0.8) {
+        const h = 0.18 + rand() * 0.3;
+        batch.addOnFloor(cx + x + w / 2, y, cz + (rand() - 0.5) * 0.1, w, h, 0.5 + rand() * 0.35, rand() < 0.5 ? COLORS.cardboard : COLORS.cardboardDark);
+      }
+      x += w + 0.04;
+    }
   }
 }
 
@@ -71,6 +125,9 @@ export function addPlainShelving(batch: BoxBatch, cx: number, cz: number, zone: 
   addShelfUnit(batch, cx, cz, zone);
   const rand = seeded(seed);
   const filler = [0xd9b48f, 0xc9a27e, 0xe8d5b5, BOARD, zone.floorB];
+  // Some shelves hold a run of colourful stock (folded towels, boxes) instead.
+  const pop = [FURNITURE.fabric[Math.floor(rand() * FURNITURE.fabric.length)], FURNITURE.fabric[Math.floor(rand() * FURNITURE.fabric.length)]];
+  const colourful = rand() < 0.55;
   DISPLAY_SIZES.boards.forEach((top, level) => {
     const maxH = level === DISPLAY_SIZES.boards.length - 1 ? 0.32 : 0.3;
     let x = -0.38 + rand() * 0.1;
@@ -79,7 +136,8 @@ export function addPlainShelving(batch: BoxBatch, cx: number, cz: number, zone: 
       if (rand() < 0.75) {
         const h = 0.1 + rand() * (maxH - 0.1);
         const d = 0.3 + rand() * 0.4;
-        batch.addOnFloor(cx + x + w / 2, top, cz + (rand() - 0.5) * 0.15, w, h, d, filler[Math.floor(rand() * filler.length)], (rand() - 0.5) * 0.2);
+        const color = colourful && rand() < 0.6 ? pop[Math.floor(rand() * 2)] : filler[Math.floor(rand() * filler.length)];
+        batch.addOnFloor(cx + x + w / 2, top, cz + (rand() - 0.5) * 0.15, w, h, d, color, (rand() - 0.5) * 0.2);
       }
       x += w + 0.03 + rand() * 0.08;
     }
@@ -131,6 +189,13 @@ export function displaySlots(style: DisplayStyle, count: number, seed: number): 
       }
       break;
     }
+    case 'rack':
+    case 'pallet':
+      // Flat-packs stacked on the pallet, bottom first.
+      for (let i = 0; i < count; i++) {
+        out.push({ x: (rand() - 0.5) * 0.06, y: DISPLAY_SIZES.platform + i * 0.24, z: (rand() - 0.5) * 0.06, scale: 0.92, rotY: (rand() - 0.5) * 0.15, tiltX: 0, tiltZ: 0 });
+      }
+      break;
     case 'floor': {
       const spots = count === 1 ? [[0, 0]] : [[-0.2, -0.12], [0.2, 0.12]];
       for (let i = 0; i < count; i++) out.push(slot(spots[i % spots.length][0], S.platform, spots[i % spots.length][1], count === 1 ? 1 : 0.7));
@@ -140,7 +205,7 @@ export function displaySlots(style: DisplayStyle, count: number, seed: number): 
   return out;
 }
 
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let s = (seed * 2654435761) >>> 0 || 1;
   return () => {
     s ^= s << 13;

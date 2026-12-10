@@ -9,8 +9,9 @@ export type SimEvent =
   | { type: 'itemPicked'; itemId: string; onList: boolean; from: 'shelf' | 'floor'; index: number; x: number; y: number }
   /** An extra put back on a display that keeps several of them. */
   | { type: 'itemReturned'; itemId: string; shelf: number; x: number; y: number }
-  | { type: 'checkoutBlocked'; missing: string[] }
-  /** seconds: raw clock; penalty: seconds added for extras; total: what counts against par. */
+  /** leftInCart: some of what's missing is in a cart you left behind. */
+  | { type: 'checkoutBlocked'; missing: string[]; leftInCart: boolean }
+  /** seconds: raw clock; penalty: seconds added for extras and breakages; total: what counts against par. */
   | { type: 'runFinished'; seconds: number; penalty: number; total: number }
   /** The player hit a shopper hard. Position is the shopper's. */
   | { type: 'bump'; npc: number; strength: number; x: number; y: number }
@@ -28,4 +29,12 @@ export type SimEvent =
   /** The player pushed into a disguise that turned out to be just furniture. */
   | { type: 'thud'; col: number; row: number }
   /** The player bumped a child; their group is crowding around. */
-  | { type: 'swarm'; group: number };
+  | { type: 'swarm'; group: number }
+  | { type: 'cartGrabbed'; cart: number }
+  | { type: 'cartReleased'; cart: number }
+  /** The cart you're pushing hit a wall hard. */
+  | { type: 'cartCrash'; strength: number; x: number; y: number }
+  /** Touched something too big to carry without a cart. */
+  | { type: 'needsCart'; itemId: string }
+  /** A cart smashed a floor item. You'll pay for it at checkout. */
+  | { type: 'broke'; itemId: string; x: number; y: number };

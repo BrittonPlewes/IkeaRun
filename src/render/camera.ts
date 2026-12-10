@@ -8,9 +8,18 @@ export const CAMERA_TUNING = {
   /** Look this many tiles ahead of the player so more of the aisle is visible. */
   lookAhead: 2.5,
   /** How fast the camera follows the player's position (1/s). */
-  followRate: 6,
+  followRate: 4.5,
   /** Roughly how long a swivel takes to settle (s). Eases in and out. */
-  swivelTime: 0.7,
+  swivelTime: 1,
+  /**
+   * Leading: the view shifts toward where you're heading. Toward the camera
+   * (down the screen) there's less to see, so that way it shifts further.
+   */
+  leadBackBoost: 1.8,
+  /** Most the view shifts, in tiles. */
+  leadMax: 5,
+  /** Roughly how long the lead takes to settle (s). A spring, so bumps and direction changes don't jolt the view. */
+  leadTime: 0.9,
 } as const;
 
 /**
@@ -25,6 +34,10 @@ export class AisleCamera {
   private yawNow = 0;
   private yawGoal = 0;
   private yawVel = 0;
+  private leadX = 0;
+  private leadZ = 0;
+  private leadVX = 0;
+  private leadVZ = 0;
   private initialized = false;
 
   constructor(aspect: number) {
@@ -47,9 +60,11 @@ export class AisleCamera {
 
   /**
    * x/z: player position on the ground. aisleYaw: desired direction, or null
-   * to keep the current one. dt: real frame time in seconds.
+   * to keep the current one. dt: real frame time in seconds. leadX/leadZ:
+   * where the player is heading, as an offset in tiles (the camera shifts that
+   * way, more so when it's toward the camera).
    */
-  update(x: number, z: number, aisleYaw: number | null, dt: number): void {
+  update(x: number, z: number, aisleYaw: number | null, dt: number, leadX = 0, leadZ = 0): void {
     const t = CAMERA_TUNING;
     if (!this.initialized) {
       this.initialized = true;
@@ -62,15 +77,43 @@ export class AisleCamera {
     this.yawNow = next.value;
     this.yawVel = next.velocity;
 
-    const k = 1 - Math.exp(-dt * t.followRate);
-    this.focusPos.x += (x - this.focusPos.x) * k;
-    this.focusPos.z += (z - this.focusPos.z) * k;
-
     const fx = Math.cos(this.yawNow);
     const fz = Math.sin(this.yawNow);
+    // Split the lead into along-camera and sideways parts; boost it when it points back at the camera.
+    let along = leadX * fx + leadZ * fz;
+    const side = -leadX * fz + leadZ * fx;
+    if (along < 0) along *= t.leadBackBoost;
+    let gx = fx * along - fz * side;
+    let gz = fz * along + fx * side;
+    const g = Math.hypot(gx, gz);
+    if (g > t.leadMax) {
+      gx *= t.leadMax / g;
+      gz *= t.leadMax / g;
+    }
+    const lx = smoothDamp(this.leadX, gx, this.leadVX, t.leadTime, dt);
+    const lz = smoothDamp(this.leadZ, gz, this.leadVZ, t.leadTime, dt);
+    this.leadX = lx.value;
+    this.leadVX = lx.velocity;
+    this.leadZ = lz.value;
+    this.leadVZ = lz.velocity;
+
+    const k = 1 - Math.exp(-dt * t.followRate);
+    this.focusPos.x += (x + this.leadX - this.focusPos.x) * k;
+    this.focusPos.z += (z + this.leadZ - this.focusPos.z) * k;
+
     this.camera.position.set(this.focusPos.x - fx * t.back, t.height, this.focusPos.z - fz * t.back);
     this.camera.lookAt(this.focusPos.x + fx * t.lookAhead, 0, this.focusPos.z + fz * t.lookAhead);
   }
+}
+
+/** Critically damped spring toward `target`: eases in and out, never overshoots. */
+export function smoothDamp(current: number, target: number, velocity: number, smoothTime: number, dt: number) {
+  const omega = 2 / Math.max(smoothTime, 1e-4);
+  const x = omega * dt;
+  const decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  const change = current - target;
+  const temp = (velocity + omega * change) * dt;
+  return { value: target + (change + temp) * decay, velocity: (velocity - omega * temp) * decay };
 }
 
 /** Critically damped spring toward `target` along the shortest arc. */

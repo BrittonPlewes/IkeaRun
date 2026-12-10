@@ -1,0 +1,879 @@
+{
+  "id": "store-03",
+  "name": "Store 3: The Warehouse",
+  "tiles": [
+    "####################d#########################",
+    "#......===.....====......====.....====.......#",
+    "#......===.....====......====.....====.......#",
+    "#............................................#",
+    "#.P>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>v..#",
+    "#................=........................v..#",
+    "#....................................=....v..#",
+    "#.........====......====......====........v..#",
+    "#.........====......====......====........v..#",
+    "#####d########s##########d########s#####d.v..#",
+    "#.....====......====.......====.....====..v..#",
+    "#.....====......====.......====.....====..v..#",
+    "#.........................................v..#",
+    "#.v<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<..#",
+    "#.v.....................=....................#",
+    "d.v..........................................#",
+    "#.v.....====......====......====....===......#",
+    "#.v.....====......====......====....===......#",
+    "#.v..########d##########s########d######s##d##",
+    "#.v..........................................#",
+    "#.>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>v..#",
+    "#.........................................v..#",
+    "#.....========..======..======..=======...v..#",
+    "#.....========..======..======..=======...v..#",
+    "#.........................................v..#",
+    "#..v<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<..#",
+    "#..v.........................................#",
+    "#..v..========..======..======..=======......#",
+    "#..v..========..======..======..=======......#",
+    "#..v.........................................#",
+    "#..>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>E",
+    "#............................................#",
+    "#............................................#",
+    "###############d##############################"
+  ],
+  "zones": [
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW",
+    "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+  ],
+  "zoneDefs": {
+    "L": {
+      "name": "Vardagsrum",
+      "palette": "warm",
+      "disguise": "curtain"
+    },
+    "B": {
+      "name": "Sovrum",
+      "palette": "cool",
+      "disguise": "wardrobe"
+    },
+    "W": {
+      "name": "Lager",
+      "palette": "neutral",
+      "disguise": "door",
+      "shelving": "rack",
+      "singleAisle": "e"
+    }
+  },
+  "objects": [
+    {
+      "type": "shelf",
+      "x": 8,
+      "y": 2,
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "prop",
+      "x": 7,
+      "y": 1,
+      "kind": "bookcase",
+      "facing": "s"
+    },
+    {
+      "type": "prop",
+      "x": 9,
+      "y": 1,
+      "kind": "bookcase",
+      "facing": "s"
+    },
+    {
+      "type": "shelf",
+      "x": 16,
+      "y": 2,
+      "stock": [
+        "BLÖRKA",
+        "BLÖRKA"
+      ],
+      "display": "pedestal"
+    },
+    {
+      "type": "prop",
+      "x": 15,
+      "y": 1,
+      "kind": "sofa",
+      "facing": "e"
+    },
+    {
+      "type": "shelf",
+      "x": 17,
+      "y": 2,
+      "stock": [
+        "KNÄBBIG"
+      ],
+      "display": "pedestal"
+    },
+    {
+      "type": "prop",
+      "x": 25,
+      "y": 1,
+      "kind": "sofa",
+      "facing": "s",
+      "w": 3
+    },
+    {
+      "type": "shelf",
+      "x": 28,
+      "y": 2,
+      "stock": [
+        "GLUMPA",
+        "GLUMPA"
+      ],
+      "display": "pedestal"
+    },
+    {
+      "type": "prop",
+      "x": 34,
+      "y": 1,
+      "kind": "tvbench",
+      "facing": "s",
+      "w": 4
+    },
+    {
+      "type": "shelf",
+      "x": 35,
+      "y": 2,
+      "stock": [
+        "DUNKLA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 7,
+      "stock": [
+        "FLUMSA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "prop",
+      "x": 10,
+      "y": 8,
+      "kind": "bookcase",
+      "facing": "n"
+    },
+    {
+      "type": "shelf",
+      "x": 21,
+      "y": 7,
+      "stock": [
+        "SOFFMULL",
+        "SOFFMULL"
+      ],
+      "display": "pallet"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 7,
+      "stock": [
+        "STOLPIG",
+        "STOLPIG"
+      ],
+      "display": "pallet"
+    },
+    {
+      "type": "prop",
+      "x": 20,
+      "y": 8,
+      "kind": "sofa",
+      "facing": "n",
+      "w": 4
+    },
+    {
+      "type": "shelf",
+      "x": 31,
+      "y": 7,
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "prop",
+      "x": 30,
+      "y": 8,
+      "kind": "tvbench",
+      "facing": "n",
+      "w": 4
+    },
+    {
+      "type": "shelf",
+      "x": 17,
+      "y": 5,
+      "stock": [
+        "PLÖMF"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 6,
+      "stock": [
+        "BLÖRKA"
+      ],
+      "display": "pedestal"
+    },
+    {
+      "type": "prop",
+      "x": 6,
+      "y": 10,
+      "kind": "wardrobe",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 7,
+      "y": 11,
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "prop",
+      "x": 8,
+      "y": 10,
+      "kind": "bed",
+      "facing": "s",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 17,
+      "y": 11,
+      "stock": [
+        "DUNKLA",
+        "DUNKLA"
+      ],
+      "display": "pedestal"
+    },
+    {
+      "type": "prop",
+      "x": 18,
+      "y": 10,
+      "kind": "nightstand",
+      "facing": "s"
+    },
+    {
+      "type": "prop",
+      "x": 16,
+      "y": 10,
+      "kind": "dresser",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 27,
+      "y": 10,
+      "kind": "bed",
+      "facing": "s",
+      "w": 2,
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 29,
+      "y": 11,
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "prop",
+      "x": 30,
+      "y": 10,
+      "kind": "wardrobe",
+      "facing": "w",
+      "h": 2
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 11,
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "prop",
+      "x": 36,
+      "y": 10,
+      "kind": "dresser",
+      "facing": "e",
+      "h": 2
+    },
+    {
+      "type": "prop",
+      "x": 38,
+      "y": 10,
+      "kind": "wardrobe",
+      "facing": "s",
+      "w": 2
+    },
+    {
+      "type": "shelf",
+      "x": 9,
+      "y": 16,
+      "stock": [
+        "BÄDDLOPP"
+      ],
+      "display": "pallet"
+    },
+    {
+      "type": "prop",
+      "x": 8,
+      "y": 17,
+      "kind": "bed",
+      "facing": "n",
+      "w": 4
+    },
+    {
+      "type": "shelf",
+      "x": 19,
+      "y": 16,
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "prop",
+      "x": 18,
+      "y": 17,
+      "kind": "dresser",
+      "facing": "n",
+      "w": 4
+    },
+    {
+      "type": "shelf",
+      "x": 29,
+      "y": 16,
+      "stock": [
+        "KNÄBBIG",
+        "KNÄBBIG"
+      ],
+      "display": "pedestal"
+    },
+    {
+      "type": "prop",
+      "x": 28,
+      "y": 17,
+      "kind": "wardrobe",
+      "facing": "n",
+      "w": 4
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 16,
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "prop",
+      "x": 36,
+      "y": 17,
+      "kind": "nightstand",
+      "facing": "n",
+      "w": 3
+    },
+    {
+      "type": "shelf",
+      "x": 24,
+      "y": 14,
+      "stock": [
+        "KRÅMPIG"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 8,
+      "y": 22,
+      "stock": [
+        "BORDKLINT",
+        "BORDKLINT"
+      ],
+      "display": "rack",
+      "label": "A3"
+    },
+    {
+      "type": "shelf",
+      "x": 12,
+      "y": 22,
+      "stock": [
+        "SKÅPDUNK",
+        "SKÅPDUNK"
+      ],
+      "display": "rack",
+      "label": "A7"
+    },
+    {
+      "type": "shelf",
+      "x": 18,
+      "y": 23,
+      "stock": [
+        "SKÅPDUNK",
+        "SKÅPDUNK"
+      ],
+      "display": "rack",
+      "label": "B13"
+    },
+    {
+      "type": "shelf",
+      "x": 19,
+      "y": 23,
+      "stock": [
+        "HYLLSKRUV",
+        "HYLLSKRUV"
+      ],
+      "display": "rack",
+      "label": "B14"
+    },
+    {
+      "type": "shelf",
+      "x": 20,
+      "y": 23,
+      "stock": [
+        "BORDKLINT",
+        "BORDKLINT"
+      ],
+      "display": "rack",
+      "label": "B15"
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 22,
+      "stock": [
+        "STOLPIG",
+        "STOLPIG"
+      ],
+      "display": "rack",
+      "label": "A21"
+    },
+    {
+      "type": "shelf",
+      "x": 35,
+      "y": 22,
+      "stock": [
+        "SOFFMULL",
+        "SOFFMULL"
+      ],
+      "display": "rack",
+      "label": "A30"
+    },
+    {
+      "type": "shelf",
+      "x": 10,
+      "y": 27,
+      "stock": [
+        "STOLPIG",
+        "STOLPIG"
+      ],
+      "display": "rack",
+      "label": "C5"
+    },
+    {
+      "type": "shelf",
+      "x": 25,
+      "y": 27,
+      "stock": [
+        "HYLLSKRUV"
+      ],
+      "display": "rack",
+      "label": "C20"
+    },
+    {
+      "type": "shelf",
+      "x": 34,
+      "y": 27,
+      "stock": [
+        "SKÅPDUNK",
+        "SKÅPDUNK"
+      ],
+      "display": "rack",
+      "label": "C29"
+    },
+    {
+      "type": "shelf",
+      "x": 35,
+      "y": 27,
+      "stock": [
+        "BÄDDLOPP",
+        "BÄDDLOPP"
+      ],
+      "display": "rack",
+      "label": "C30"
+    },
+    {
+      "type": "shelf",
+      "x": 13,
+      "y": 28,
+      "stock": [
+        "BORDKLINT"
+      ],
+      "display": "rack",
+      "label": "D8"
+    },
+    {
+      "type": "shelf",
+      "x": 27,
+      "y": 28,
+      "stock": [
+        "STOLPIG",
+        "STOLPIG"
+      ],
+      "display": "rack",
+      "label": "D22"
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 28,
+      "stock": [
+        "BÄDDLOPP"
+      ],
+      "display": "rack",
+      "label": "D32"
+    },
+    {
+      "type": "floorItem",
+      "x": 14,
+      "y": 1,
+      "item": "GLÖTTA"
+    },
+    {
+      "type": "floorItem",
+      "x": 24,
+      "y": 3,
+      "item": "VOLMÅ"
+    },
+    {
+      "type": "floorItem",
+      "x": 33,
+      "y": 1,
+      "item": "SKIMLA"
+    },
+    {
+      "type": "floorItem",
+      "x": 19,
+      "y": 6,
+      "item": "PLINKA"
+    },
+    {
+      "type": "floorItem",
+      "x": 40,
+      "y": 8,
+      "item": "GLÖTTA"
+    },
+    {
+      "type": "floorItem",
+      "x": 44,
+      "y": 1,
+      "item": "VOLMÅ"
+    },
+    {
+      "type": "floorItem",
+      "x": 12,
+      "y": 12,
+      "item": "SKIMLA"
+    },
+    {
+      "type": "floorItem",
+      "x": 26,
+      "y": 10,
+      "item": "PLINKA"
+    },
+    {
+      "type": "floorItem",
+      "x": 35,
+      "y": 15,
+      "item": "GLÖTTA"
+    },
+    {
+      "type": "floorItem",
+      "x": 14,
+      "y": 17,
+      "item": "VOLMÅ"
+    },
+    {
+      "type": "floorItem",
+      "x": 44,
+      "y": 17,
+      "item": "PLINKA"
+    },
+    {
+      "type": "floorItem",
+      "x": 5,
+      "y": 19,
+      "item": "GLÖTTA"
+    },
+    {
+      "type": "floorItem",
+      "x": 14,
+      "y": 21,
+      "item": "PLINKA"
+    },
+    {
+      "type": "floorItem",
+      "x": 31,
+      "y": 24,
+      "item": "GLÖTTA"
+    },
+    {
+      "type": "floorItem",
+      "x": 39,
+      "y": 26,
+      "item": "VOLMÅ"
+    },
+    {
+      "type": "floorItem",
+      "x": 22,
+      "y": 29,
+      "item": "GLÖTTA"
+    },
+    {
+      "type": "floorItem",
+      "x": 44,
+      "y": 32,
+      "item": "PLINKA"
+    },
+    {
+      "type": "floorItem",
+      "x": 1,
+      "y": 32,
+      "item": "SKIMLA"
+    },
+    {
+      "type": "cart",
+      "x": 2,
+      "y": 7,
+      "facing": "n"
+    },
+    {
+      "type": "cart",
+      "x": 3,
+      "y": 7,
+      "facing": "n"
+    },
+    {
+      "type": "cart",
+      "x": 4,
+      "y": 7,
+      "facing": "n"
+    },
+    {
+      "type": "cart",
+      "x": 3,
+      "y": 22,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 3,
+      "y": 23,
+      "facing": "e"
+    },
+    {
+      "type": "npcGroup",
+      "x": 12,
+      "y": 5,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 28,
+      "y": 4,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 38,
+      "y": 6,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 32,
+      "y": 13,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 12,
+      "y": 14,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 21,
+      "y": 12,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 20,
+      "y": 20,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 36,
+      "y": 25,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 15,
+      "y": 25,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 26,
+      "y": 30,
+      "count": 4
+    },
+    {
+      "type": "npcGroup",
+      "x": 38,
+      "y": 31,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 8,
+      "y": 31,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 32,
+      "y": 30,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 42,
+      "y": 25,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 25,
+      "y": 8,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 31,
+      "y": 25,
+      "count": 5
+    },
+    {
+      "type": "npcGroup",
+      "x": 27,
+      "y": 25,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 17,
+      "y": 30,
+      "count": 2
+    }
+  ],
+  "shoppingList": [
+    "FNÜGGEL",
+    "SOFFMULL",
+    "BLÖRKA",
+    "PIPPLA",
+    "DUNKLA",
+    "HYLLSKRUV",
+    "BÄDDLOPP"
+  ],
+  "parTime": 75
+}

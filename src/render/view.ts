@@ -1,12 +1,16 @@
 import * as THREE from 'three';
+import { CATALOG } from '../level/catalog';
 import type { ParsedLevel } from '../level/loader';
+import { heldCart } from '../sim/cart';
 import { PLAYER_TUNING } from '../sim/entities';
 import type { World } from '../sim/world';
 import type { SimEvent } from '../sim/events';
-import { Tile, isSolid, tileAt } from '../sim/grid';
+import { Dir, Tile, isSolid, tileAt } from '../sim/grid';
+import { buildCart, fillCart, type CartMesh } from './builders/cart';
 import { buildDisguise, poseDisguise, type DisguiseParts } from './builders/disguises';
 import { buildItem } from './builders/items';
-import { PriceTag, TAG_HEIGHT } from './builders/price-tags';
+import { PriceTag } from './builders/price-tags';
+import { POSTER_TOP, Poster } from './builders/posters';
 import { buildNpc } from './builders/npc';
 import { buildLevel } from './builders/level';
 import { displaySlots } from './builders/displays';
@@ -21,12 +25,24 @@ import { applyOcclusionCutaway, updateOcclusion } from './occlusion';
 interface Flight {
   obj: THREE.Object3D;
   from: THREE.Vector3;
-  /** null: fly to the player. */
-  to: THREE.Vector3 | null;
+  /** null: fly to the player; an object: into it (a cart's basket). */
+  to: THREE.Vector3 | THREE.Object3D | null;
   age: number;
 }
 const FLIGHT_TIME = 0.35;
 const CARRY_HEIGHT = 1.35;
+
+/** Bits of a smashed floor item. */
+interface Shard {
+  mesh: THREE.Mesh;
+  vel: THREE.Vector3;
+  spin: THREE.Vector3;
+  age: number;
+}
+const SHARD_LIFE = 1.4;
+
+/** How far ahead (tiles) the camera leads: per tile/s on foot; with a cart, a base plus per tile/s. */
+const LEAD = { footPerSpeed: 0.4, cartBase: 1.5, cartPerSpeed: 0.45 } as const;
 
 /** Owns the three.js scene. Reads sim state; never writes it. Sim (x, y) maps to world (x, 0, y). */
 export class GameView {
@@ -37,7 +53,10 @@ export class GameView {
   private shelfItems: THREE.Object3D[][] = [];
   /** Which item each holder currently shows (returns can change it on mixed displays). */
   private shelfItemIds: string[][] = [];
+  /** Price tags over loose floor items. */
   private tags: PriceTag[] = [];
+  /** One hanging poster per display, same order as world.shelves. */
+  private posters: Poster[] = [];
   private itemsGroup = new THREE.Group();
   private npcGroup = new THREE.Group();
   private npcMeshes: THREE.Group[] = [];
@@ -54,6 +73,10 @@ export class GameView {
   private lean = 0;
   private bobPhase = 0;
   private shake = 0;
+  private cartGroup = new THREE.Group();
+  private cartMeshes: (CartMesh & { yaw: number; loaded: string; jolt: number })[] = [];
+  private shards: Shard[] = [];
+  private readonly shardGroup = new THREE.Group();
   private staffGroup = new THREE.Group();
   private staffMeshes: (StaffMesh & { yaw: number; age: number })[] = [];
   private readonly disguises: { col: number; row: number; secret: boolean; parts: DisguiseParts; open: number; rattle: number }[] = [];
@@ -101,9 +124,13 @@ export class GameView {
     }
     this.player = buildPlayer();
     this.scene.add(this.player);
-    this.scene.add(this.itemsGroup, this.flightGroup);
+    this.scene.add(this.itemsGroup, this.flightGroup, this.shardGroup);
 
-    this.aisleField = computeSmoothAisle(level.grid);
+    const FACING_DIR = { n: Dir.N, s: Dir.S, e: Dir.E, w: Dir.W } as const;
+    const singleAisle = Object.entries(level.data.zoneDefs)
+      .filter(([, z]) => z.singleAisle)
+      .map(([zone, z]) => ({ zone, dir: typeof z.singleAisle === 'string' ? FACING_DIR[z.singleAisle] : undefined }));
+    this.aisleField = computeSmoothAisle(level.grid, singleAisle);
     this.cam = new AisleCamera(1);
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -113,12 +140,14 @@ export class GameView {
   resetRun(world: World): void {
     this.scene.remove(this.itemsGroup);
     this.tags.forEach((t) => t.dispose());
+    this.tags = [];
+    this.posters.forEach((p) => p.dispose());
     this.itemsGroup = new THREE.Group();
-    this.tags = world.shelves.map((s, i) => {
-      const tag = new PriceTag(this.thumbnails);
-      tag.sprite.position.set(s.col + 0.5, TAG_HEIGHT[this.level.shelves[i]?.display ?? 'pedestal'], s.row + 0.5);
-      this.itemsGroup.add(tag.sprite);
-      return tag;
+    this.posters = world.shelves.map((s, i) => {
+      const poster = new Poster(this.thumbnails, s.col + 0.5, POSTER_TOP[this.level.shelves[i]?.display ?? 'pedestal'], s.row + 0.5);
+      applyOcclusionCutaway(poster.root);
+      this.itemsGroup.add(poster.root);
+      return poster;
     });
     this.shelfItemIds = world.shelves.map((s) => [...s.stock]);
     this.shelfItems = world.shelves.map((s, i) => {
@@ -174,6 +203,17 @@ export class GameView {
     this.staffMeshes = [];
     this.scene.add(this.staffGroup);
 
+    this.scene.remove(this.cartGroup);
+    this.cartGroup = new THREE.Group();
+    this.cartMeshes = world.carts.map((c) => {
+      const mesh = buildCart();
+      this.cartGroup.add(mesh.root);
+      return { ...mesh, yaw: -c.heading, loaded: '', jolt: 0 };
+    });
+    this.scene.add(this.cartGroup);
+
+    this.shards.forEach((s) => this.shardGroup.remove(s.mesh));
+    this.shards = [];
     this.flights.forEach((f) => this.flightGroup.remove(f.obj));
     this.flights = [];
     this.squash = this.squashVel = this.lean = this.shake = 0;
@@ -217,12 +257,15 @@ export class GameView {
       lean.rotation.x = n.stumble > 0 ? Math.sin(n.stumble * 25) * 0.15 : 0;
     });
 
+    this.renderCarts(world, alpha, dt);
+    this.renderShards(dt);
     this.renderStaff(world, alpha, dt, now / 1000);
     this.renderFloorItems(world, now / 1000);
     this.renderFlights(x, z, dt);
     this.renderDisguises(x, z, dt);
 
-    this.cam.update(x, z, sampleAisleAngle(world.grid, this.aisleField, x, z), dt);
+    const [leadX, leadZ] = this.leadFor(world);
+    this.cam.update(x, z, sampleAisleAngle(world.grid, this.aisleField, x, z), dt, leadX, leadZ);
     if (this.shake > 0.001) {
       const a = this.shake * 0.3;
       this.cam.camera.position.x += (Math.random() - 0.5) * a;
@@ -230,6 +273,9 @@ export class GameView {
       this.cam.camera.position.z += (Math.random() - 0.5) * a;
       this.shake *= Math.exp(-dt * 9);
     }
+    const fx = Math.cos(this.cam.yaw);
+    const fz = Math.sin(this.cam.yaw);
+    for (const poster of this.posters) poster.face(fx, fz, now / 1000);
     updateOcclusion(this.cam.camera, x, z);
     const f = this.cam.focus;
     this.sun.position.set(f.x - 8, 20, f.z + 6);
@@ -238,7 +284,7 @@ export class GameView {
     this.renderer.render(this.scene, this.cam.camera);
   }
 
-  /** Show what's on each display (taken items vanish, returned ones reappear) and keep its tag current. */
+  /** Show what's on each display (taken items vanish, returned ones reappear) and keep its poster current. */
   private updateShelves(world: World): void {
     world.shelves.forEach((s, i) => {
       const holders = this.shelfItems[i];
@@ -254,12 +300,12 @@ export class GameView {
         }
       });
       const top = s.stock[s.stock.length - 1];
-      this.tags[i]?.draw(top ?? s.initial?.[0] ?? '', top === undefined);
+      this.posters[i]?.draw(top ?? s.initial?.[0] ?? '', top === undefined, this.level.shelves[i]?.label);
     });
   }
 
   /** React to sim events that have a visual. */
-  onEvent(e: SimEvent): void {
+  onEvent(e: SimEvent, world?: World): void {
     switch (e.type) {
       case 'thud': {
         const d = this.disguises.find((d) => d.col === e.col && d.row === e.row);
@@ -267,8 +313,27 @@ export class GameView {
         this.kickSquash(-2);
         break;
       }
-      case 'itemPicked':
-        this.launch(e.itemId, new THREE.Vector3(e.x, e.from === 'floor' ? 0.2 : 0.7, e.y), null);
+      case 'itemPicked': {
+        // Pushing a cart, it goes in the basket.
+        const held = world ? heldCart(world) : undefined;
+        const into = held && world ? this.cartMeshes[world.carts.indexOf(held)]?.load ?? null : null;
+        this.launch(e.itemId, new THREE.Vector3(e.x, e.from === 'floor' ? 0.2 : 0.7, e.y), into);
+        break;
+      }
+      case 'broke':
+        this.smash(e.itemId, e.x, e.y);
+        this.shake = Math.max(this.shake, 0.5);
+        break;
+      case 'cartCrash': {
+        this.shake = Math.max(this.shake, Math.min(0.8, e.strength / 7));
+        const held = world ? heldCart(world) : undefined;
+        const m = held && world ? this.cartMeshes[world.carts.indexOf(held)] : undefined;
+        if (m) m.jolt = Math.min(1, e.strength / 5);
+        this.kickSquash(-Math.min(3, e.strength * 0.6));
+        break;
+      }
+      case 'cartGrabbed':
+        this.kickSquash(2);
         break;
       case 'itemReturned': {
         const from = this.player.position.clone().setY(CARRY_HEIGHT);
@@ -297,7 +362,7 @@ export class GameView {
     this.squashVel += v;
   }
 
-  private launch(itemId: string, from: THREE.Vector3, to: THREE.Vector3 | null): void {
+  private launch(itemId: string, from: THREE.Vector3, to: THREE.Vector3 | THREE.Object3D | null): void {
     const obj = new THREE.Group();
     obj.add(buildItem(itemId));
     obj.position.copy(from);
@@ -312,11 +377,12 @@ export class GameView {
       f.age += dt;
       const t = Math.min(1, f.age / FLIGHT_TIME);
       const ease = 1 - (1 - t) * (1 - t);
-      const to = f.to ?? target.set(px, CARRY_HEIGHT, pz);
+      const intoCart = f.to instanceof THREE.Object3D;
+      const to = f.to instanceof THREE.Vector3 ? f.to : intoCart ? (f.to as THREE.Object3D).getWorldPosition(target).setY(1) : target.set(px, CARRY_HEIGHT, pz);
       f.obj.position.lerpVectors(f.from, to, ease);
       f.obj.position.y += Math.sin(t * Math.PI) * 0.9;
       f.obj.rotation.y = t * 5;
-      f.obj.scale.setScalar(f.to ? 0.35 + 0.65 * t : 1 - 0.7 * t);
+      f.obj.scale.setScalar(f.to instanceof THREE.Vector3 ? 0.35 + 0.65 * t : 1 - 0.7 * t);
       if (t < 1) return true;
       this.flightGroup.remove(f.obj);
       if (!f.to) this.kickSquash(-2.5); // caught it
@@ -330,8 +396,10 @@ export class GameView {
     const pose = this.player.children[0];
     const speed = Math.hypot(p.vel.x, p.vel.y);
     const run = Math.min(1, speed / PLAYER_TUNING.maxSpeed);
+    const pushing = heldCart(world) !== undefined;
 
-    const leanGoal = p.stagger > 0 ? -Math.min(0.5, p.stagger * 1.2) : run * 0.2;
+    // Pushing a cart: hunched over the handle, leaning harder the faster you go.
+    const leanGoal = p.stagger > 0 ? -Math.min(0.5, p.stagger * 1.2) : pushing ? 0.22 + run * 0.15 : run * 0.2;
     this.lean += (leanGoal - this.lean) * (1 - Math.exp(-dt * 12));
     pose.rotation.z = -this.lean; // the model faces +x: negative z-rotation tips it forward
 
@@ -380,6 +448,85 @@ export class GameView {
       m.pose.position.y = Math.abs(Math.sin(time * (chasing ? 14 : 8) + i)) * 0.06 * Math.min(1, speed / 1.5);
       setAlert(m, chasing);
       m.alert.scale.setScalar(0.55 * (chasing ? 1 + Math.sin(time * 12) * 0.12 : 1));
+    });
+  }
+
+  /**
+   * Where the camera should lead: ahead of a pushed cart (always, since it's
+   * long and you need to see where its nose is going), otherwise along your
+   * running direction.
+   */
+  private leadFor(world: World): [number, number] {
+    const p = world.player;
+    const cart = heldCart(world);
+    if (cart) {
+      const speed = Math.max(0, p.vel.x * Math.cos(cart.heading) + p.vel.y * Math.sin(cart.heading));
+      const ahead = LEAD.cartBase + speed * LEAD.cartPerSpeed;
+      return [Math.cos(cart.heading) * ahead, Math.sin(cart.heading) * ahead];
+    }
+    return [p.vel.x * LEAD.footPerSpeed, p.vel.y * LEAD.footPerSpeed];
+  }
+
+  /** Carts roll along, jolt on crashes, and show what's in them. */
+  private renderCarts(world: World, alpha: number, dt: number): void {
+    world.carts.forEach((c, i) => {
+      const m = this.cartMeshes[i];
+      if (!m) return;
+      m.root.position.set(c.prevPos.x + (c.pos.x - c.prevPos.x) * alpha, 0, c.prevPos.y + (c.pos.y - c.prevPos.y) * alpha);
+      const heading = c.prevHeading + shortestAngle(c.prevHeading, c.heading) * alpha;
+      m.root.rotation.y = -heading;
+      const key = c.contents.join(',');
+      if (key !== m.loaded) {
+        m.loaded = key;
+        fillCart(m, c.contents);
+      }
+      // Rattle with speed; tip forward on a crash.
+      const speed = Math.hypot(c.vel.x, c.vel.y);
+      m.jolt = Math.max(0, m.jolt - dt * 3);
+      m.body.rotation.z = -m.jolt * 0.25 * Math.sin(m.jolt * 20);
+      m.body.position.y = speed > 0.5 ? Math.abs(Math.sin(performance.now() / 30 + i)) * 0.012 * Math.min(1, speed / 4) : 0;
+    });
+  }
+
+  /** A floor item shatters: pieces in its colours fly up, bounce and fade. */
+  private smash(itemId: string, x: number, z: number): void {
+    const color = CATALOG[itemId]?.color ?? COLORS.shard;
+    const geo = new THREE.TetrahedronGeometry(0.07);
+    for (let k = 0; k < 16; k++) {
+      const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: k % 3 ? color : COLORS.shard, transparent: true }));
+      mesh.position.set(x, 0.3, z);
+      mesh.castShadow = true;
+      const a = Math.random() * Math.PI * 2;
+      const s = 1 + Math.random() * 2.5;
+      this.shards.push({
+        mesh,
+        vel: new THREE.Vector3(Math.cos(a) * s, 2 + Math.random() * 3, Math.sin(a) * s),
+        spin: new THREE.Vector3(Math.random() * 20, Math.random() * 20, Math.random() * 20),
+        age: 0,
+      });
+      this.shardGroup.add(mesh);
+    }
+  }
+
+  private renderShards(dt: number): void {
+    this.shards = this.shards.filter((s) => {
+      s.age += dt;
+      s.vel.y -= 14 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+      if (s.mesh.position.y < 0.035) {
+        s.mesh.position.y = 0.035;
+        s.vel.y *= -0.3;
+        s.vel.x *= 0.6;
+        s.vel.z *= 0.6;
+        s.spin.multiplyScalar(0.6);
+      }
+      s.mesh.rotation.x += s.spin.x * dt;
+      s.mesh.rotation.y += s.spin.y * dt;
+      (s.mesh.material as THREE.MeshLambertMaterial).opacity = Math.min(1, (SHARD_LIFE - s.age) * 2);
+      if (s.age < SHARD_LIFE) return true;
+      this.shardGroup.remove(s.mesh);
+      (s.mesh.material as THREE.Material).dispose();
+      return false;
     });
   }
 

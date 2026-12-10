@@ -6,9 +6,9 @@ const MAX_ITERATIONS = 4;
 /**
  * Push a circle out of every solid tile it overlaps, and remove the
  * velocity component pointing into the contact. Mutates pos and vel.
- * Returns true if any contact happened.
+ * Returns true if any contact happened. `solid` decides which tiles block (default: walls, shelving, decoys).
  */
-export function resolveCircleVsGrid(grid: Grid, pos: Vec2, vel: Vec2, radius: number): boolean {
+export function resolveCircleVsGrid(grid: Grid, pos: Vec2, vel: Vec2, radius: number, solid: (grid: Grid, col: number, row: number) => boolean = isSolid): boolean {
   let hit = false;
   for (let iter = 0; iter < MAX_ITERATIONS; iter++) {
     let pushed = false;
@@ -19,7 +19,7 @@ export function resolveCircleVsGrid(grid: Grid, pos: Vec2, vel: Vec2, radius: nu
 
     for (let row = minRow; row <= maxRow; row++) {
       for (let col = minCol; col <= maxCol; col++) {
-        if (!isSolid(grid, col, row)) continue;
+        if (!solid(grid, col, row)) continue;
 
         const cx = clamp(pos.x, col, col + 1);
         const cy = clamp(pos.y, row, row + 1);

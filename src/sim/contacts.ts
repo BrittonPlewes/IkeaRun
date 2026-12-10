@@ -1,15 +1,20 @@
 import { onPlayerBumpedNpc } from './crowd';
 import { CONTACT_TUNING, NPC_TUNING, type Body } from './entities';
 import { nextFloat } from './rng';
+import type { CartProxy } from './cart';
 import { STAFF_TUNING, recordBump, type Staff } from './staff';
 import type { World } from './world';
 
 const bodies: Body[] = [];
 const neighbors: number[] = [];
 
-/** Body ids: the player, a shopper (index into world.npcs), or staff. */
+/** Body ids: the player, a shopper (index into world.npcs), staff, or part of a cart. */
 const PLAYER = -1;
 const STAFF = -2;
+const CART_HELD = -3;
+const CART_PARKED = -4;
+/** Per body: which cart rig it belongs to (the player, while pushing one), or -1. Parts of one rig don't collide. */
+const rigs: number[] = [];
 
 /**
  * Circle-vs-circle contacts between the player (body 0), active shoppers and
@@ -18,18 +23,27 @@ const STAFF = -2;
  * a gentle push nudges and a sprint scatters. Two positional passes, one
  * impulse pass.
  */
-export function solveContacts(world: World): void {
+export function solveContacts(world: World, carts: readonly CartProxy[] = [], crowd = true): void {
   bodies.length = 0;
+  rigs.length = 0;
   bodies.push(world.player);
   const npcIds: number[] = [PLAYER];
+  rigs.push(world.carts.findIndex((c) => c.held));
   world.npcs.forEach((n, i) => {
-    if (!n.active) return;
+    if (!n.active || !crowd) return;
     bodies.push(n);
     npcIds.push(i);
+    rigs.push(-1);
   });
-  for (const s of world.staff) {
+  for (const s of crowd ? world.staff : []) {
     bodies.push(s);
     npcIds.push(STAFF);
+    rigs.push(-1);
+  }
+  for (const c of carts) {
+    bodies.push(c);
+    npcIds.push(c.held ? CART_HELD : CART_PARKED);
+    rigs.push(c.cart);
   }
 
   for (let pass = 0; pass < 2; pass++) {
@@ -41,7 +55,7 @@ export function solveContacts(world: World): void {
       neighbors.length = 0;
       world.hash.query(a.pos.x, a.pos.y, neighbors);
       for (const j of neighbors) {
-        if (j <= i) continue;
+        if (j <= i || (rigs[i] >= 0 && rigs[i] === rigs[j])) continue;
         const b = bodies[j];
         let nx = b.pos.x - a.pos.x;
         let ny = b.pos.y - a.pos.y;
@@ -82,12 +96,17 @@ export function solveContacts(world: World): void {
         // Staff don't knock shoppers over; they say sorry and slow down.
         onImpact(world, npcIds[i], a, -nx, -ny, npcIds[j] === STAFF && npcIds[i] >= 0 ? 0 : vn);
         onImpact(world, npcIds[j], b, nx, ny, npcIds[i] === STAFF && npcIds[j] >= 0 ? 0 : vn);
-        if (i === 0 && npcIds[j] >= 0) {
+        // The player (or the cart they're pushing) ran into a shopper.
+        const pusher = (id: number) => id === PLAYER || id === CART_HELD;
+        const victim = pusher(npcIds[i]) && npcIds[j] >= 0 ? j : pusher(npcIds[j]) && npcIds[i] >= 0 ? i : -1;
+        if (victim >= 0) {
+          const npc = npcIds[victim];
+          const v = bodies[victim];
           if (vn > t.bumpEventThreshold) {
-            world.events.push({ type: 'bump', npc: npcIds[j], strength: vn, x: b.pos.x, y: b.pos.y });
-            recordBump(world, npcIds[j]);
+            world.events.push({ type: 'bump', npc, strength: vn, x: v.pos.x, y: v.pos.y });
+            recordBump(world, npc);
           }
-          onPlayerBumpedNpc(world, npcIds[j], vn);
+          onPlayerBumpedNpc(world, npc, vn);
         }
       }
     }
@@ -97,7 +116,7 @@ export function solveContacts(world: World): void {
 /** n points away from the other body (the direction this one was knocked). */
 function onImpact(world: World, npcId: number, body: Body, nx: number, ny: number, speed: number): void {
   const t = CONTACT_TUNING;
-  if (npcId === STAFF) return;
+  if (npcId <= STAFF) return; // staff and carts don't stumble
   if (npcId === PLAYER) {
     if (speed > t.playerStaggerThreshold) {
       world.player.stagger = Math.max(world.player.stagger, Math.min(t.playerStaggerMax, t.playerStaggerPerSpeed * speed));

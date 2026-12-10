@@ -55,6 +55,12 @@ export interface Npc extends Body {
   stray: number;
   /** Current random heading offset (radians), drifts over time. */
   wander: number;
+  /** Seconds left standing still (stopped dead to look at something). */
+  pause: number;
+  /** Speed multiplier that drifts over time: ambling, then hurrying. */
+  pace: number;
+  /** While straying: a heading of their own (radians), or null to keep following the route. */
+  strayDir: number | null;
   /** Appearance seed for the renderer. */
   look: number;
 }
@@ -64,7 +70,10 @@ export const NPC_KINDS: readonly NpcKind[] = ['child', 'adult', 'elder'];
 
 export interface NpcGroup {
   members: number[];
-  state: 'walk' | 'browse';
+  /** walk: follow the route; browse: stand about (or head to `target` first); backtrack: walk back against the arrows. */
+  state: 'walk' | 'browse' | 'backtrack';
+  /** Where the group is heading to browse (a spot by a display), if anywhere. */
+  target: { x: number; y: number } | null;
   /** Seconds until the state flips. */
   timer: number;
   /** Seconds left crowding around the player after they bumped one of the group's kids. */
@@ -87,12 +96,22 @@ export const KIND_TUNING: Record<NpcKind, {
   strayTime: readonly [number, number];
   /** Fraction of walking speed they keep moving at while the group browses. */
   browseFidget: number;
+  /** Chance per second of stopping dead, and for how long. */
+  pauseChance: number;
+  pauseTime: readonly [number, number];
+  /** Chance per second of a sudden swerve, and its size (radians). */
+  swerveChance: number;
+  swerveSize: number;
+  /** How far the pace may drift from normal, as a fraction (0.4: 60%..140%). */
+  paceSwing: number;
+  /** Chance that wandering off means heading off in a direction of their own, not along the route. */
+  strayOffRoute: number;
   /** Visual height relative to width. */
   height: number;
 }> = {
-  child: { radius: [0.17, 0.22], speed: [1.5, 2.5], wanderJitter: 6, wanderMax: 1.4, strayChance: 0.15, strayTime: [1.5, 4], browseFidget: 0.45, height: 0.8 },
-  adult: { radius: [0.26, 0.34], speed: [0.8, 1.5], wanderJitter: 0.8, wanderMax: 0.3, strayChance: 0.025, strayTime: [3, 7], browseFidget: 0, height: 1.05 },
-  elder: { radius: [0.25, 0.31], speed: [0.4, 0.75], wanderJitter: 0.4, wanderMax: 0.15, strayChance: 0.008, strayTime: [2, 4], browseFidget: 0, height: 0.95 },
+  child: { radius: [0.17, 0.22], speed: [1.5, 2.5], wanderJitter: 7, wanderMax: 1.6, strayChance: 0.25, strayTime: [1.5, 4], browseFidget: 0.45, pauseChance: 0.06, pauseTime: [0.3, 1], swerveChance: 0.5, swerveSize: 1.2, paceSwing: 0.45, strayOffRoute: 0.8, height: 0.8 },
+  adult: { radius: [0.26, 0.34], speed: [0.8, 1.5], wanderJitter: 1.8, wanderMax: 0.75, strayChance: 0.045, strayTime: [2, 5], browseFidget: 0, pauseChance: 0.1, pauseTime: [0.6, 2.2], swerveChance: 0.18, swerveSize: 0.8, paceSwing: 0.4, strayOffRoute: 0.6, height: 1.05 },
+  elder: { radius: [0.25, 0.31], speed: [0.4, 0.75], wanderJitter: 0.9, wanderMax: 0.45, strayChance: 0.02, strayTime: [2, 4], browseFidget: 0, pauseChance: 0.12, pauseTime: [1, 3], swerveChance: 0.08, swerveSize: 0.6, paceSwing: 0.25, strayOffRoute: 0.4, height: 0.95 },
 };
 
 export const NPC_TUNING = {
@@ -111,6 +130,14 @@ export const NPC_TUNING = {
   cohesionStrength: 0.6,
   walkTime: [3, 9] as const,
   browseTime: [1.5, 4] as const,
+  /** When a walk ends: chance the group turns back against the arrows for a bit ("forgot something"), and for how long. */
+  backtrackChance: 0.2,
+  backtrackTime: [1.5, 4] as const,
+  /** When a group stops to browse: chance it first crosses over to a display within this many tiles. */
+  detourChance: 0.6,
+  detourRadius: 3.5,
+  /** How fast each shopper's pace drifts (per second). */
+  paceDrift: 1.2,
   reentryDelay: 4,
   /** Don't re-enter while the player is this close to the entrance. */
   reentryClearance: 4,

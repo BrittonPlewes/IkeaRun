@@ -1,9 +1,11 @@
 ﻿import { describe, expect, it } from 'vitest';
 import { toWorldInput } from '../src/input/camera-relative';
 import store01 from '../src/level/levels/store-01.json';
+import store02 from '../src/level/levels/store-02.json';
+import store03 from '../src/level/levels/store-03.json';
 import { parseLevel } from '../src/level/loader';
 import { aisleAt, computeSmoothAisle, sampleAisleAngle } from '../src/sim/aisle';
-import { shortestAngle, smoothDampAngle } from '../src/render/camera';
+import { AisleCamera, CAMERA_TUNING, shortestAngle, smoothDampAngle } from '../src/render/camera';
 import { Dir } from '../src/sim/grid';
 import { parse } from './helpers';
 
@@ -61,7 +63,7 @@ describe('smoothed aisle direction', () => {
     const angles: number[] = [];
     for (let x = 28; x <= 36.5; x += 0.25) angles.push(deg(sampleAisleAngle(grid, field, x, 3.5))!);
     const steps = angles.slice(1).map((a, i) => Math.abs(a - angles[i]));
-    expect(angles[0]).toBeCloseTo(0, 0);
+    expect(Math.abs(angles[0])).toBeLessThan(15); // only just starting to turn
     expect(angles[angles.length - 1]).toBeGreaterThan(30); // has swung toward south (+90)
     expect(Math.max(...steps)).toBeLessThan(15); // no big jumps per quarter tile
   });
@@ -80,5 +82,64 @@ describe('smoothDampAngle', () => {
     let s = { value: Math.PI * 0.9, velocity: 0 };
     for (let i = 0; i < 300; i++) s = smoothDampAngle(s.value, -Math.PI * 0.9, s.velocity, 0.7, 1 / 60);
     expect(Math.abs(shortestAngle(s.value, -Math.PI * 0.9))).toBeLessThan(1e-3);
+  });
+});
+
+describe('camera follows the general direction of each row', () => {
+  const deg = (a: number | null) => (a === null ? NaN : (a * 180) / Math.PI);
+
+  it("store-02's showroom wiggles up and down, but the camera keeps facing east, only tilting", () => {
+    const { grid } = parseLevel(store02);
+    const field = computeSmoothAisle(grid);
+    // The first department: up column 5, east along row 2, down column 16, east along row 8, up again...
+    const spots = [[5.5, 5.5], [10.5, 2.5], [16.5, 5.5], [22.5, 8.5], [27.5, 5.5], [33.5, 2.5]];
+    for (const [x, y] of spots) {
+      const a = deg(sampleAisleAngle(grid, field, x, y));
+      expect(Math.abs(a)).toBeLessThan(30);
+    }
+  });
+
+  it('swings round once through a U-turn between rows, without jumps', () => {
+    const { grid } = parseLevel(store01);
+    const field = computeSmoothAisle(grid);
+    // Down the connector at column 36 from the living room (east) to the bedroom (west).
+    const angles: number[] = [];
+    for (let y = 3.5; y <= 10.5; y += 0.25) angles.push(deg(sampleAisleAngle(grid, field, 36.5, y)));
+    const steps = angles.slice(1).map((a, i) => Math.abs(shortestAngle((angles[i] * Math.PI) / 180, (a * Math.PI) / 180) * (180 / Math.PI)));
+    expect(Math.max(...steps)).toBeLessThan(20);
+    expect(Math.abs(shortestAngle(0, (angles[angles.length - 1] * Math.PI) / 180))).toBeGreaterThan(Math.PI / 2); // facing back west by the end
+  });
+
+  it("store-03's warehouse is one aisle: the camera faces the same way in every row", () => {
+    const level = parseLevel(store03);
+    const { grid } = level;
+    const field = computeSmoothAisle(grid, [{ zone: 'W', dir: level.data.zoneDefs.W.singleAisle === 'e' ? Dir.E : Dir.S }]);
+    // Middle of each warehouse aisle, both ends: rows run east, west, east.
+    for (const [x, y] of [[8.5, 20.5], [38.5, 20.5], [38.5, 25.5], [8.5, 25.5], [8.5, 30.5], [40.5, 30.5]]) {
+      expect(deg(sampleAisleAngle(grid, field, x, y))).toBeCloseTo(0, 0); // looking east, down the length of the racks
+    }
+    // The bedroom upstairs still follows its own row (west).
+    expect(Math.abs(Math.abs(deg(sampleAisleAngle(grid, field, 20.5, 13.5))) - 180)).toBeLessThan(20);
+  });
+});
+
+describe('camera lead', () => {
+  const settle = (leadX: number, leadZ: number) => {
+    const cam = new AisleCamera(16 / 9);
+    for (let i = 0; i < 600; i++) cam.update(10, 10, 0, 1 / 60, leadX, leadZ); // camera faces east
+    return cam.focus.x - 10;
+  };
+
+  it('shifts the view toward where you are heading', () => {
+    expect(settle(0, 0)).toBeCloseTo(0, 2);
+    expect(settle(2, 0)).toBeCloseTo(2, 1);
+  });
+
+  it('shifts further when you head back toward the camera, where there is less to see', () => {
+    expect(settle(-2, 0)).toBeCloseTo(-2 * CAMERA_TUNING.leadBackBoost, 1);
+  });
+
+  it('never shifts more than the cap', () => {
+    expect(Math.abs(settle(-20, 0))).toBeCloseTo(CAMERA_TUNING.leadMax, 1);
   });
 });

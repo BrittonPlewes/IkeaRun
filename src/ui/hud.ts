@@ -1,12 +1,13 @@
 import type { Sfx } from '../audio/sfx';
-import { CATALOG } from '../level/catalog';
+import { CATALOG, isBulky } from '../level/catalog';
 import type { LevelData } from '../level/schema';
 import type { SimEvent } from '../sim/events';
 import { PENALTY_TUNING } from '../sim/penalties';
 import { starsFor } from '../sim/score';
 import { STAFF_TUNING } from '../sim/staff';
 import { extraItems, missingItems } from '../sim/shopping';
-import { elapsedSeconds, type World } from '../sim/world';
+import { grabbableCart, heldCart } from '../sim/cart';
+import { elapsedSeconds, pendingPenalty, type World } from '../sim/world';
 
 /** What the results card needs to know about personal bests. */
 export interface RunRecord {
@@ -26,6 +27,10 @@ export class Hud {
   private readonly patience: HTMLDivElement;
   private readonly alert: HTMLDivElement;
   private readonly danger: HTMLDivElement;
+  private readonly prompt: HTMLDivElement;
+  private shownPrompt = '';
+  /** Bulky item id → the rack label where it's stocked, for the list. */
+  private readonly locations = new Map<string, string>();
   private shownBasketSize = -1;
   private shownStrikes = -1;
   private alertTimer = 0;
@@ -54,8 +59,13 @@ export class Hud {
     this.patience = el('div', 'hud-patience', '');
     this.alert = el('div', 'hud-alert', '');
     this.danger = el('div', 'hud-danger', '');
-    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · M map · N sound · R restart · 1 / 2 store');
-    root.append(this.danger, name, this.clock, this.patience, this.zone, this.alert, this.list, this.toast, this.intro, this.count, this.results, help);
+    this.prompt = el('div', 'hud-prompt', '');
+    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1 2 3 store');
+    root.append(this.danger, name, this.clock, this.patience, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
+    for (const o of level.objects) {
+      if (o.type !== 'shelf' || !o.label) continue;
+      for (const id of o.stock) if (isBulky(id) && !this.locations.has(id)) this.locations.set(id, o.label);
+    }
   }
 
   reset(world: World): void {
@@ -70,6 +80,8 @@ export class Hud {
     this.danger.classList.remove('on');
     this.shownBasketSize = -1;
     this.shownStrikes = -1;
+    this.shownPrompt = '';
+    this.prompt.classList.remove('show');
     this.flash = undefined;
     this.update(world);
   }
@@ -86,12 +98,17 @@ export class Hud {
       const icon = el('div', 'icon', '');
       const url = this.icons.get(id);
       if (url) icon.style.backgroundImage = `url(${url})`;
-      tile.append(icon, el('div', 'name', id), el('div', 'sub', CATALOG[id]?.kind ?? ''));
+      tile.append(icon, el('div', 'name', id), el('div', 'sub', this.subtitle(id)));
+      if (isBulky(id)) tile.classList.add('bulky');
       items.append(tile);
+    }
+    const rules = [`Grab only what's on the list: anything else costs +${PENALTY_TUNING.extra} s at checkout.`];
+    if (world.shoppingList.some(isBulky)) {
+      rules.push(`Flat-packs are too big to carry: grab a cart (Space). Carts don't fit through secret passages, and anything you smash costs +${PENALTY_TUNING.broken} s.`);
     }
     card.append(
       items,
-      el('div', 'rules', `Grab only what's on the list: anything else costs +${PENALTY_TUNING.extra} s at checkout.`),
+      ...rules.map((r) => el('div', 'rules', r)),
       el('div', 'meta', `par ${formatTime(this.level.parTime, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
       el('div', 'hint', 'Press Space or start moving'),
     );
@@ -123,7 +140,7 @@ export class Hud {
 
   update(world: World): void {
     // Extras aren't charged until checkout, but show what they'll cost.
-    const pending = world.phase === 'running' ? extraItems(world.shoppingList, world.basket).length * PENALTY_TUNING.extra : 0;
+    const pending = world.phase === 'running' ? pendingPenalty(world) : 0;
     const penaltyTag = pending > 0 ? `<em>+${pending} s</em>` : '';
     this.clock.innerHTML = `${formatTime(elapsedSeconds(world))}${penaltyTag}<span>par ${formatTime(this.level.parTime, false)}</span>`;
     if (world.basket.length !== this.shownBasketSize) {
@@ -136,6 +153,20 @@ export class Hud {
     }
     const chased = world.phase === 'running' && world.staff.some((s) => s.state === 'chase');
     this.danger.classList.toggle('on', chased);
+
+    const prompt = world.phase === 'finished' ? '' : heldCart(world) ? 'Space: let go of the cart' : grabbableCart(world) >= 0 ? 'Space: grab the cart' : '';
+    if (prompt !== this.shownPrompt) {
+      this.shownPrompt = prompt;
+      if (prompt) this.prompt.textContent = prompt;
+      this.prompt.classList.toggle('show', prompt !== '');
+    }
+  }
+
+  /** What it is; for flat-packs, where to find them too. */
+  private subtitle(id: string): string {
+    const kind = CATALOG[id]?.kind ?? '';
+    const where = this.locations.get(id);
+    return where ? `${kind} · rack ${where}` : kind;
   }
 
   /** Pips that fill red with each strike; a complaint once they're full. */
@@ -177,7 +208,14 @@ export class Hud {
         this.showToast(`Put ${e.itemId} back. No charge!`, 'good');
         break;
       case 'checkoutBlocked':
-        this.showToast(`You still need: ${e.missing.join(', ')}`, 'bad');
+        this.showToast(e.leftInCart ? `Your cart's still back there! Missing: ${e.missing.join(', ')}` : `You still need: ${e.missing.join(', ')}`, 'bad');
+        break;
+      case 'needsCart':
+        this.showToast(`${e.itemId} is too big to carry. Fetch a cart!`, 'bad');
+        break;
+      case 'broke':
+        this.showToast(`Smash! You broke ${e.itemId} (+${PENALTY_TUNING.broken} s)`, 'bad');
+        pop(this.clock);
         break;
       case 'runFinished':
         this.showResults(world, e.seconds, e.total, record);
@@ -240,7 +278,7 @@ export class Hud {
     const url = this.icons.get(id);
     if (url) icon.style.backgroundImage = `url(${url})`;
     const text = el('div', 'text', '');
-    const sub = el('div', 'sub', CATALOG[id]?.kind ?? '');
+    const sub = el('div', 'sub', this.subtitle(id));
     text.append(el('div', 'name', id), sub);
     row.append(el('span', 'check', mark), icon, text);
     return row;
@@ -272,7 +310,7 @@ export class Hud {
 
     const lines: [string, string, string][] = [['Time in store', formatTime(seconds), '']];
     if (world.penalties.length === 0) lines.push(['No extras', 'Disciplined!', 'clean']);
-    for (const p of world.penalties) lines.push([`Extra: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty']);
+    for (const p of world.penalties) lines.push([`${p.reason === 'broken' ? 'Broken' : 'Extra'}: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty']);
 
     const STEP = 320;
     let t = 350;

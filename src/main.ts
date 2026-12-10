@@ -5,26 +5,29 @@ import { Keyboard, MOVE_KEYS } from './input/keyboard';
 import { LevelError, parseLevel, type ParsedLevel } from './level/loader';
 import store01 from './level/levels/store-01.json';
 import store02 from './level/levels/store-02.json';
+import store03 from './level/levels/store-03.json';
 import { CATALOG } from './level/catalog';
 import { renderItemThumbnails } from './render/thumbnails';
 import { GameView } from './render/view';
 import type { SimEvent } from './sim/events';
 import { createExploration, updateExploration } from './sim/explore';
+import { heldCart } from './sim/cart';
 import { SIM_DT, createWorld, startRun, stepWorld, type World } from './sim/world';
 import { Minimap } from './ui/minimap';
 import { Hud, type RunRecord } from './ui/hud';
 import { loadBest, recordRun } from './ui/records';
 
 /** Number keys pick a store; the choice lives in the URL so a reload keeps it. */
-const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02 };
-const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02' };
+const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02, 'store-03': store03 };
+const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02', Digit3: 'store-03' };
 const requested = new URLSearchParams(location.search).get('level') ?? 'store-02';
 const levelId = requested in LEVELS ? requested : 'store-02';
 
 /** Freeze the sim for a moment on hard shoves, so they land. */
 const HITSTOP = { minStrength: 3, base: 0.03, perStrength: 0.012, max: 0.09 } as const;
-/** Tiles between footstep sounds. */
+/** Tiles between footstep sounds (and cart wheel rattles). */
 const STRIDE = 0.75;
+const RATTLE = 0.45;
 
 const app = document.getElementById('app')!;
 const hudRoot = document.getElementById('hud')!;
@@ -37,6 +40,7 @@ const newWorld = (level: ParsedLevel): World =>
     shoppingList: level.data.shoppingList,
     npcGroups: level.npcGroups,
     floorItems: level.floorItems,
+    carts: level.carts,
     exitFlow: level.exitFlow,
   });
 
@@ -45,7 +49,7 @@ try {
   const keyboard = new Keyboard(window);
   const sfx = new Sfx();
   window.addEventListener('keydown', () => sfx.unlock());
-  const thumbnails = renderItemThumbnails(Object.keys(CATALOG));
+  const thumbnails = renderItemThumbnails(Object.keys(CATALOG), 160);
   const view = new GameView(app, level, thumbnails);
   const hud = new Hud(hudRoot, level.data, thumbnails, sfx);
   // The map remembers what you've explored across restarts.
@@ -110,6 +114,19 @@ try {
       case 'caught':
         sfx.caught();
         break;
+      case 'cartGrabbed':
+      case 'cartReleased':
+        sfx.clunk();
+        break;
+      case 'cartCrash':
+        sfx.clang(e.strength);
+        break;
+      case 'broke':
+        sfx.smash();
+        break;
+      case 'needsCart':
+        sfx.extra();
+        break;
     }
   };
 
@@ -133,7 +150,10 @@ try {
 
         // Before "go", hold still (the world stays 'ready', so the crowd waits too).
         const move = mode === 'play' ? keyboard.move() : { forward: 0, right: 0 };
-        stepWorld(world, toWorldInput(move, view.cameraYaw), dt);
+        const grab = mode === 'play' && keyboard.consumePress('Space');
+        // Pushing a cart, the keys drive it in cart-space (up pushes, left/right turn) rather than screen-space.
+        const drive = { forward: Math.sign(move.forward), turn: Math.sign(move.right) };
+        stepWorld(world, { ...toWorldInput(move, view.cameraYaw), drive, grab }, dt);
         if (goNow) {
           goNow = false;
           mode = 'play';
@@ -148,18 +168,20 @@ try {
             hitstop = Math.min(HITSTOP.max, HITSTOP.base + e.strength * HITSTOP.perStrength);
           }
           hud.onEvent(e, world, record);
-          view.onEvent(e);
+          view.onEvent(e, world);
           playSound(e);
         }
 
         const p = world.player;
         const speed = Math.hypot(p.vel.x, p.vel.y);
         if (world.phase === 'running' && speed > 0.8) {
+          const pushing = heldCart(world) !== undefined;
           stride += speed * dt;
-          if (stride > STRIDE) {
+          if (stride > (pushing ? RATTLE : STRIDE)) {
             stride = 0;
             footAlt = !footAlt;
-            sfx.footstep(footAlt);
+            if (pushing) sfx.rattle(speed);
+            else sfx.footstep(footAlt);
           }
         }
       },

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { isBulky } from '../src/level/catalog';
 import { DECOYS_PER_SECRET, LevelError, parseLevel } from '../src/level/loader';
 import store01 from '../src/level/levels/store-01.json';
 import store02 from '../src/level/levels/store-02.json';
+import store03 from '../src/level/levels/store-03.json';
 import type { LevelObject } from '../src/level/schema';
 import { findDepartmentEntrances } from '../src/render/builders/dept-signs';
 import { Tile, isSolid } from '../src/sim/grid';
@@ -91,7 +93,7 @@ describe('props', () => {
 });
 
 describe('shipped stores', () => {
-  for (const [name, raw] of [['store-01', store01], ['store-02', store02]] as const) {
+  for (const [name, raw] of [['store-01', store01], ['store-02', store02], ['store-03', store03]] as const) {
     it(`${name} loads, with enough decoys to hide its shortcuts`, () => {
       const level = parseLevel(raw);
       const count = (t: number) => level.grid.tiles.filter((x) => x === t).length;
@@ -99,6 +101,13 @@ describe('shipped stores', () => {
       expect(count(Tile.Decoy)).toBeGreaterThanOrEqual(count(Tile.Secret) * DECOYS_PER_SECRET);
     });
   }
+
+  it('store-03 has carts, bulky items on the list, and labelled warehouse racks', () => {
+    const level = parseLevel(store03);
+    expect(level.carts.length).toBeGreaterThanOrEqual(3);
+    expect(level.data.shoppingList.filter(isBulky).length).toBeGreaterThanOrEqual(2);
+    expect(level.shelves.filter((s) => s.display === 'rack' && s.label).length).toBeGreaterThan(5);
+  });
 
   it('store-02 is a furnished showroom with signposted departments', () => {
     const level = parseLevel(store02);

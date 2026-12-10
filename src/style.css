@@ -191,3 +191,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 }
 .hud-results-card.caught .title { margin-top: 14px; font-size: 22px; }
 .hud-results-card.caught .par { max-width: 320px; margin: 6px auto 0; }
+
+/* Carts: a key hint when one is in reach, flat-packs marked on the list card. */
+.hud-prompt {
+  position: absolute; bottom: 112px; left: 50%; transform: translate(-50%, 10px);
+  background: #2b2d42; color: #fffaf2; padding: 6px 14px; border-radius: 10px; font-weight: 800; font-size: 14px;
+  opacity: 0; transition: opacity 0.15s, transform 0.2s; pointer-events: none;
+}
+.hud-prompt.show { opacity: 0.92; transform: translate(-50%, 0); }
+.hud-intro-card .item.bulky .sub { color: #3d5a80; font-weight: 800; }
+.hud-intro-card .rules + .rules { margin-top: 6px; color: #3d5a80; }

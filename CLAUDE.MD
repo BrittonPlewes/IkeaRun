@@ -5,8 +5,10 @@ collect listed items, exit fast, avoid breaking/buying extras.
 
 ## Stack
 - Vite + TypeScript + three.js (no other runtime deps unless asked)
-- Chase camera, high and behind the player, aligned to the current aisle's one-way
-  direction; swivels smoothly when the aisle turns. Controls are camera-relative.
+- Chase camera, high and behind the player, aligned to the general direction of the
+  one-way path (averaged over ~12 tiles each way): long rows set the direction, short jogs
+  only tilt it, U-turns between rows are one smooth swing. Zones flagged `singleAisle` (the
+  warehouse) keep one camera direction throughout. Controls are camera-relative.
 - All art is procedural (primitives, flat colors). No external assets.
 
 ## Conventions
@@ -29,11 +31,13 @@ collect listed items, exit fast, avoid breaking/buying extras.
 - Showroom should be maze-like but linear, grouped by department (kitchen/bedroom/livingroom/etc), and have secret shortcuts if you know where to look.
 ## Decisions (v1 scope)
 - Pickup: automatic on contact. (Future: bin-search mini-game for specific color/size variants.)
-- Player on foot only. (Future: cart for big items, with chaotic momentum physics.)
+- Carts: optional, parked in cart bays; Space grabs / lets go. Heavy, drifty momentum.
+  While pushing, controls are cart-space: up pushes, back brakes then reverses, left/right turn. Carts don't fit through secret passages (park it and come back).
+- Bulky flat-packs (warehouse racks with location labels, some showroom pallets) need a cart.
 - NPCs have their own inertia and shove back; impact speed scales how far they scatter.
 - Physics: hand-rolled 2D (circles vs grid tiles), no physics library.
 - Shortcuts: disguised among ordinary set dressing (closets, doors, curtains). Plenty of decoys
   that lead nowhere, so a real shortcut isn't obvious unless you know it.
 - Win condition: finish under par time. Only hard fail: getting caught by staff after a complaint.
-- Nothing breaks on foot; damaging things is saved for the cart.
+- Nothing breaks on foot. A cart hitting a floor item hard smashes it (+3 s at checkout); list items you still need never break.
 - Input: keyboard only.

@@ -93,6 +93,32 @@ export class Sfx {
     if (strength > 2.5) this.noise(0.22, 0.12, 700, 'bandpass', 4, 1900, 0.06);
   }
 
+  /** Cart wheels over floor joins: a light metallic tick, louder at speed. */
+  rattle(speed: number): void {
+    const v = Math.min(1, speed / 6);
+    this.noise(0.035, 0.08 + 0.1 * v, 3200 + Math.random() * 800, 'bandpass', 6);
+  }
+
+  /** Grabbing or letting go of a cart: a wire-basket clunk. */
+  clunk(): void {
+    this.tone(330, 0.06, 'square', 0.12, 260);
+    this.noise(0.06, 0.2, 2500, 'bandpass', 3);
+  }
+
+  /** Cart into a wall: a crash of wire and a ringing clang. */
+  clang(strength: number): void {
+    const v = Math.min(1, strength / 6);
+    this.noise(0.18, 0.3 + 0.3 * v, 1800, 'bandpass', 2, 600);
+    this.tone(523, 0.35, 'triangle', 0.15 * v + 0.05);
+    this.tone(784 * 1.06, 0.3, 'triangle', 0.1 * v, undefined, 0.01);
+  }
+
+  /** Something breakable meets a cart: glassy shatter and tinkles. */
+  smash(): void {
+    this.noise(0.25, 0.45, 5000, 'highpass', 0.7, 2500);
+    for (let i = 0; i < 5; i++) this.tone(1800 + Math.random() * 2200, 0.08, 'sine', 0.12, undefined, 0.04 + i * 0.05 + Math.random() * 0.03);
+  }
+
   /** Pushing into a decoy: wooden knock. */
   thud(): void {
     this.tone(190, 0.1, 'triangle', 0.45, 120);

@@ -74,6 +74,20 @@ export class Minimap {
       dot(ctx, s.col + 0.5, s.row + 0.5, 0.55, hex(CATALOG[top]?.color ?? 0xffffff), '#ffd166', 0.22);
     }
 
+    // Parked carts you've seen: grey squares, yellow-rimmed if your shopping is in one.
+    for (const c of world.carts) {
+      if (c.held || !exp.seen[Math.floor(c.pos.y) * this.grid.width + Math.floor(c.pos.x)]) continue;
+      ctx.save();
+      ctx.translate(c.pos.x, c.pos.y);
+      ctx.rotate(c.heading);
+      ctx.fillStyle = hex(COLORS.cartFrame);
+      ctx.strokeStyle = c.contents.length ? '#ffd166' : '#2b2d42';
+      ctx.lineWidth = c.contents.length ? 0.3 : 0.12;
+      ctx.fillRect(-0.55, -0.32, 1.1, 0.64);
+      ctx.strokeRect(-0.55, -0.32, 1.1, 0.64);
+      ctx.restore();
+    }
+
     // Staff: red dots (with a ring while they're chasing you).
     for (const st of world.staff) {
       dot(ctx, st.pos.x, st.pos.y, 0.6, hex(COLORS.staffVest), st.state === 'chase' ? hex(COLORS.alert) : '#fffaf2', st.state === 'chase' ? 0.35 : 0.18);

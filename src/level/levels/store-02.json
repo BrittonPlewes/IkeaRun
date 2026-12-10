@@ -937,6 +937,66 @@
       "count": 4
     },
     {
+      "type": "npcGroup",
+      "x": 20,
+      "y": 12,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 15,
+      "y": 8,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 21,
+      "y": 17,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 29,
+      "y": 28,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 13,
+      "y": 11,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 11,
+      "y": 17,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 26,
+      "y": 14,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 18,
+      "y": 23,
+      "count": 2
+    },
+    {
+      "type": "npcGroup",
+      "x": 35,
+      "y": 23,
+      "count": 3
+    },
+    {
+      "type": "npcGroup",
+      "x": 41,
+      "y": 5,
+      "count": 2
+    },
+    {
       "type": "floorItem",
       "x": 7,
       "y": 1,

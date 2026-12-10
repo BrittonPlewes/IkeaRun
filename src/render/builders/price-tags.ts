@@ -1,10 +1,8 @@
 import * as THREE from 'three';
-import type { DisplayStyle } from '../../level/catalog';
 
 /**
- * The store's price tags: every stocked display gets one, all the same
- * yellow, showing a picture of what's there and a price. No names and no
- * special marking for list items: you still have to match the picture.
+ * Small yellow price tags over loose floor items: a picture and a price.
+ * (Displays get big hanging posters instead; see posters.ts.)
  */
 
 const W = 192;
@@ -13,11 +11,8 @@ const FONT = "ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, sans-serif";
 /** World height of a tag, in tiles. */
 const SIZE = 0.62;
 
-/** How high the tag hangs over each kind of display. */
-export const TAG_HEIGHT: Record<DisplayStyle, number> = { pedestal: 1.35, shelf: 1.6, bin: 1.05, floor: 1.35 };
-
 const imageCache = new Map<string, HTMLImageElement>();
-const loadImage = (url: string): HTMLImageElement => {
+export const loadImage = (url: string): HTMLImageElement => {
   let img = imageCache.get(url);
   if (!img) {
     img = new Image();
@@ -51,20 +46,20 @@ export class PriceTag {
     this.sprite.center.set(0.5, 0);
   }
 
-  /** Redraws only when the item or sold-out state changes. */
-  draw(itemId: string, soldOut: boolean): void {
-    const key = `${itemId}|${soldOut}`;
+  /** Redraws only when the item or sold-out state changes. label: a rack's location, shown instead of the price. */
+  draw(itemId: string, soldOut: boolean, label?: string): void {
+    const key = `${itemId}|${soldOut}|${label}`;
     if (key === this.key) return;
     this.key = key;
     const url = this.thumbnails.get(itemId);
     const img = url ? loadImage(url) : undefined;
-    const paint = () => this.paint(itemId, soldOut, img);
+    const paint = () => this.paint(itemId, soldOut, img, label);
     paint();
     // Thumbnails are data URLs, but decoding is still async on first use.
     if (img && !img.complete) img.addEventListener('load', () => this.key === key && paint(), { once: true });
   }
 
-  private paint(itemId: string, soldOut: boolean, img: HTMLImageElement | undefined): void {
+  private paint(itemId: string, soldOut: boolean, img: HTMLImageElement | undefined, label?: string): void {
     const ctx = this.canvas.getContext('2d')!;
     ctx.clearRect(0, 0, W, H);
     // Card with a drop shadow.
@@ -86,10 +81,21 @@ export class PriceTag {
       ctx.drawImage(img, 22, 22, W - 48, W - 48);
       ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = soldOut ? '#8d8b94' : '#2b2d42';
     ctx.textAlign = 'center';
-    ctx.font = `900 40px ${FONT}`;
-    ctx.fillText(soldOut ? 'Slut' : priceOf(itemId), (W - 10) / 2, H - 28);
+    if (label) {
+      // Warehouse location: white on dark, like the aisle signs.
+      ctx.fillStyle = '#2b2d42';
+      ctx.beginPath();
+      ctx.roundRect(20, H - 64, W - 44, 46, 10);
+      ctx.fill();
+      ctx.fillStyle = soldOut ? '#8d8b94' : '#fffaf2';
+      ctx.font = `900 38px ${FONT}`;
+      ctx.fillText(label, (W - 10) / 2, H - 27);
+    } else {
+      ctx.fillStyle = soldOut ? '#8d8b94' : '#2b2d42';
+      ctx.font = `900 40px ${FONT}`;
+      ctx.fillText(soldOut ? 'Slut' : priceOf(itemId), (W - 10) / 2, H - 28);
+    }
     this.texture.needsUpdate = true;
   }
 

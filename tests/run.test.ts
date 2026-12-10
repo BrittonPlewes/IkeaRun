@@ -70,7 +70,7 @@ describe('checkout', () => {
   it('refuses to finish while the list is incomplete', () => {
     const w = smallStore();
     const events = allEvents(w, { moveX: 1, moveY: 0 }, 2); // straight along the bottom row to the exit
-    expect(events).toContainEqual({ type: 'checkoutBlocked', missing: ['BLÖRKA'] });
+    expect(events).toContainEqual({ type: 'checkoutBlocked', missing: ['BLÖRKA'], leftInCart: false });
     expect(w.phase).toBe('running');
   });
 

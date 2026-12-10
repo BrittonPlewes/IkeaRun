@@ -18,6 +18,15 @@ export const COLORS = {
   staffVest: 0xff8c42,
   staffSkin: 0xf1c27d,
   alert: 0xd62246,
+  cardboard: 0xd4a373,
+  cardboardDark: 0xb98a5a,
+  rackUpright: 0x3d5a80,
+  rackBeam: 0xff8c42,
+  pallet: 0xc8a27a,
+  cartFrame: 0xb8c0cc,
+  cartHandle: 0x3d5a80,
+  cartWheel: 0x2b2d42,
+  shard: 0xfdfcf8,
 } as const;
 
 export interface ZoneColors {
@@ -33,3 +42,14 @@ export const ZONE_COLORS: Record<ZonePalette, ZoneColors> = {
   sunny: { floorA: 0xfbe5a0, floorB: 0xf5da8c, shelf: 0xf4a259 },
   neutral: { floorA: 0xe6e1d8, floorB: 0xdcd6cb, shelf: 0x8d99ae },
 };
+
+/**
+ * Showroom furniture picks from these, seeded by where it stands, so no two
+ * room sets look alike. Still a limited palette: muted fabrics, a few woods,
+ * a few cabinet paints.
+ */
+export const FURNITURE = {
+  fabric: [0xe9c46a, 0x2a9d8f, 0xe76f51, 0x8ab17d, 0x3d5a80, 0xb5838d, 0x9b5de5, 0x264653, 0xf28482, 0x5e60ce, 0xf4a259, 0x8ecae6],
+  wood: [0xe8d2a6, 0xc8a27a, 0x9c6b43, 0xfffaf2, 0x3a3a48],
+  paint: [0xfffaf2, 0x8ab17d, 0x3d5a80, 0xf4a259, 0xa8dadc, 0x264653, 0xe76f51],
+} as const;

@@ -9,14 +9,27 @@ export interface ZoneDef {
   palette: ZonePalette;
   /** How secret passages and decoys in this zone are dressed. Default: curtain. */
   disguise?: DisguiseLook;
+  /** How plain (unstocked) shelving looks here: showroom shelves, or warehouse racking. Default: shelf. */
+  shelving?: 'shelf' | 'rack';
+  /**
+   * Treat the whole zone as one aisle for the camera: it faces one way
+   * throughout and doesn't turn between rows (e.g. a warehouse of parallel
+   * racks). true: the overall direction of the one-way path through the zone;
+   * n | s | e | w: that way.
+   */
+  singleAisle?: boolean | 'n' | 's' | 'e' | 'w';
 }
 
 export type LevelObject =
   /**
    * A stocked display on a shelving tile "=". display: pedestal | shelf | bin | floor;
-   * defaults by item size (large → floor, medium → pedestal, small → bin).
+   * defaults by item size (bulky → rack, large → floor, medium → pedestal, small → bin).
+   * rack | pallet hold bulky flat-packs. label: a rack's location sign ("A4"), shown on the
+   * shopping list for what it stocks.
    */
-  | { type: 'shelf'; x: number; y: number; stock: string[]; display?: string }
+  | { type: 'shelf'; x: number; y: number; stock: string[]; display?: string; label?: string }
+  /** A parked shopping cart on open floor. facing: the way its front points (default e). */
+  | { type: 'cart'; x: number; y: number; facing?: string }
   | { type: 'npcGroup'; x: number; y: number; count: number; speed?: number; kinds?: ('child' | 'adult' | 'elder')[] }
   /** One product standing loose on the floor; tucks itself against an adjacent wall or shelf. */
   | { type: 'floorItem'; x: number; y: number; item: string }
@@ -51,4 +64,4 @@ export interface LevelData {
  */
 export const TILE_LEGEND = '#.=><^vsdPE';
 export const PALETTES: readonly ZonePalette[] = ['warm', 'cool', 'fresh', 'sunny', 'neutral'];
-export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'floorItem', 'prop', 'disguise'];
+export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'floorItem', 'prop', 'disguise', 'cart'];

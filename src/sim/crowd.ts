@@ -1,6 +1,6 @@
 import { resolveCircleVsGrid } from './collision';
 import { KIND_TUNING, NPC_KINDS, NPC_TUNING, type Npc, type NpcGroup, type NpcKind } from './entities';
-import { Tile, isSolid, tileAt } from './grid';
+import { Tile, isSolid, tileAt, type Grid } from './grid';
 import { sampleFlow } from './navigation';
 import { nextFloat, type Rng } from './rng';
 import { vec, type Vec2 } from './vec';
@@ -16,6 +16,9 @@ export interface NpcGroupDef {
   kinds?: NpcKind[];
 }
 
+/** Shoppers don't know the secret passages: to them a curtain is a wall. */
+export const blocksShopper = (grid: Grid, col: number, row: number): boolean => isSolid(grid, col, row) || tileAt(grid, col, row) === Tile.Secret;
+
 const range = (rng: Rng, [lo, hi]: readonly [number, number]) => lo + (hi - lo) * nextFloat(rng);
 
 function pickKind(rng: Rng, index: number): NpcKind {
@@ -29,7 +32,7 @@ function pickKind(rng: Rng, index: number): NpcKind {
 /** Create shoppers for each group definition, clustered around its tile. */
 export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
   defs.forEach((def, g) => {
-    const group: NpcGroup = { members: [], state: 'walk', timer: range(world.rng, NPC_TUNING.walkTime), swarm: 0, reentry: 0, scripted: def.speed !== undefined };
+    const group: NpcGroup = { members: [], state: 'walk', target: null, timer: range(world.rng, NPC_TUNING.walkTime), swarm: 0, reentry: 0, scripted: def.speed !== undefined };
     world.groups.push(group);
     for (let k = 0; k < def.count; k++) {
       const kind = def.kinds?.[k] ?? pickKind(world.rng, k);
@@ -49,6 +52,9 @@ export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
         kind,
         stray: 0,
         wander: 0,
+        pause: 0,
+        pace: 1,
+        strayDir: null,
         look: Math.floor(nextFloat(world.rng) * 1e6),
       };
       group.members.push(world.npcs.length);
@@ -67,19 +73,22 @@ function placeGroup(world: World, group: NpcGroup, cx: number, cy: number): void
     const r = k === 0 ? 0 : 0.3 + 0.4 * nextFloat(world.rng);
     let x = cx + Math.cos(a) * r;
     let y = cy + Math.sin(a) * r;
-    if (isSolid(world.grid, Math.floor(x), Math.floor(y))) {
+    if (blocksShopper(world.grid, Math.floor(x), Math.floor(y))) {
       x = cx + (nextFloat(world.rng) - 0.5) * 0.2;
       y = cy + (nextFloat(world.rng) - 0.5) * 0.2;
     }
     npc.pos.x = x;
     npc.pos.y = y;
     npc.vel.x = npc.vel.y = 0;
-    resolveCircleVsGrid(world.grid, npc.pos, npc.vel, npc.radius);
+    resolveCircleVsGrid(world.grid, npc.pos, npc.vel, npc.radius, blocksShopper);
     npc.prevPos.x = npc.pos.x;
     npc.prevPos.y = npc.pos.y;
     npc.stumble = 0;
     npc.stray = 0;
     npc.wander = 0;
+    npc.pause = 0;
+    npc.pace = 1;
+    npc.strayDir = null;
     npc.active = true;
   });
 }
@@ -131,36 +140,59 @@ export function steerCrowd(world: World, dt: number): void {
       space = t.swarmPersonalSpace;
       npc.stray = 0;
     } else {
-      // Wander off from the group now and then (kids much more often).
-      if (!fixedSpeed) {
-        if (npc.stray > 0) npc.stray = Math.max(0, npc.stray - dt);
-        else if (nextFloat(world.rng) < kt.strayChance * dt) npc.stray = range(world.rng, kt.strayTime);
-        // Heading wobble: a mean-reverting random walk; strays wobble more.
-        const jitter = kt.wanderJitter * (npc.stray > 0 ? 1.5 : 1);
-        npc.wander += ((nextFloat(world.rng) - 0.5) * 2 * jitter - npc.wander * 1.5) * dt;
-        npc.wander = Math.max(-kt.wanderMax, Math.min(kt.wanderMax, npc.wander));
-      }
+      if (!fixedSpeed) jitterShopper(world, npc, dt, group.state === 'walk');
       const straying = npc.stray > 0;
+      const paused = npc.pause > 0 && !straying;
 
       let speed = 0;
-      if (group.state === 'walk' || straying) {
+      let wobble = true;
+      if (paused) {
+        speed = 0;
+      } else if (straying && npc.strayDir !== null) {
+        // Off in a direction of their own; turn away from walls (and curtains: they don't know).
+        const look = 0.45 + npc.radius;
+        if (blocksShopper(world.grid, Math.floor(npc.pos.x + Math.cos(npc.strayDir) * look), Math.floor(npc.pos.y + Math.sin(npc.strayDir) * look))) {
+          npc.strayDir += Math.PI * (0.5 + nextFloat(world.rng));
+        }
+        flowTmp.x = Math.cos(npc.strayDir);
+        flowTmp.y = Math.sin(npc.strayDir);
+        speed = npc.speed * npc.pace;
+      } else if (group.state === 'walk' || straying) {
         sampleFlow(world.grid, world.exitFlow, npc.pos.x, npc.pos.y, flowTmp);
-        speed = npc.speed;
-      } else if (kt.browseFidget > 0) {
-        // Kids don't stand still while the grown-ups browse.
-        flowTmp.x = Math.cos(npc.facing);
-        flowTmp.y = Math.sin(npc.facing);
-        speed = npc.speed * kt.browseFidget;
+        speed = npc.speed * npc.pace;
+      } else if (group.state === 'backtrack') {
+        // Forgot something: back up the route, against the arrows.
+        sampleFlow(world.grid, world.exitFlow, npc.pos.x, npc.pos.y, flowTmp);
+        flowTmp.x = -flowTmp.x;
+        flowTmp.y = -flowTmp.y;
+        speed = npc.speed * npc.pace * 0.9;
+      } else {
+        const tg = group.target;
+        const tx = tg ? tg.x - npc.pos.x : 0;
+        const ty = tg ? tg.y - npc.pos.y : 0;
+        const td = Math.hypot(tx, ty);
+        if (tg && td > 0.35 + npc.radius) {
+          // Cutting across the aisle to look at a display.
+          flowTmp.x = tx / td;
+          flowTmp.y = ty / td;
+          speed = npc.speed * Math.min(1, td);
+          wobble = false;
+        } else if (kt.browseFidget > 0) {
+          // Kids don't stand still while the grown-ups browse.
+          flowTmp.x = Math.cos(npc.facing);
+          flowTmp.y = Math.sin(npc.facing);
+          speed = npc.speed * kt.browseFidget;
+        }
       }
       if (speed > 0) {
-        const c = Math.cos(npc.wander);
-        const s = Math.sin(npc.wander);
+        const c = wobble ? Math.cos(npc.wander) : 1;
+        const s = wobble ? Math.sin(npc.wander) : 0;
         dx = (flowTmp.x * c - flowTmp.y * s) * speed;
         dy = (flowTmp.x * s + flowTmp.y * c) * speed;
       }
 
-      // Cohesion: drift back toward the group, unless off on their own.
-      if (!straying) {
+      // Cohesion: drift back toward the group, unless off on their own or stopped dead.
+      if (!straying && !paused) {
         const cen = centroids[npc.group];
         const cxd = cen.x - npc.pos.x;
         const cyd = cen.y - npc.pos.y;
@@ -226,6 +258,7 @@ function updateGroups(world: World, dt: number): void {
       if (g.reentry <= 0 && Math.hypot(player.x - sp.x, player.y - sp.y) > t.reentryClearance) {
         placeGroup(world, g, sp.x, sp.y);
         g.state = 'walk';
+        g.target = null;
         g.timer = range(world.rng, t.walkTime);
         g.swarm = 0;
       }
@@ -240,8 +273,23 @@ function updateGroups(world: World, dt: number): void {
     }
     g.timer -= dt;
     if (g.timer <= 0) {
-      g.state = g.state === 'walk' ? 'browse' : 'walk';
-      g.timer = range(world.rng, g.state === 'walk' ? t.walkTime : t.browseTime);
+      const erratic = !g.scripted;
+      g.target = null;
+      if (g.state !== 'walk') {
+        g.state = 'walk';
+        g.timer = range(world.rng, t.walkTime);
+      } else if (erratic && nextFloat(world.rng) < t.backtrackChance) {
+        g.state = 'backtrack';
+        g.timer = range(world.rng, t.backtrackTime);
+      } else {
+        g.state = 'browse';
+        g.timer = range(world.rng, t.browseTime);
+        if (erratic && nextFloat(world.rng) < t.detourChance) {
+          g.target = pickDisplaySpot(world, c.x, c.y);
+          // Walking over there takes a while too.
+          if (g.target) g.timer += Math.hypot(g.target.x - c.x, g.target.y - c.y) / 0.8;
+        }
+      }
     }
   });
 }
@@ -273,4 +321,63 @@ function applyFriction(v: Vec2, amount: number): void {
     v.x -= (v.x / s) * amount;
     v.y -= (v.y / s) * amount;
   }
+}
+
+/** Per-shopper unpredictability: wandering off, wobble, sudden swerves, pace changes, stopping dead. */
+function jitterShopper(world: World, npc: Npc, dt: number, walking: boolean): void {
+  const kt = KIND_TUNING[npc.kind];
+  const rng = world.rng;
+  // Wander off now and then (kids much more often), often in a direction of their own.
+  if (npc.stray > 0) {
+    npc.stray = Math.max(0, npc.stray - dt);
+    if (npc.stray === 0) npc.strayDir = null;
+  } else if (nextFloat(rng) < kt.strayChance * dt) {
+    npc.stray = range(rng, kt.strayTime);
+    npc.strayDir = nextFloat(rng) < kt.strayOffRoute ? nextFloat(rng) * Math.PI * 2 : null;
+    npc.pause = 0;
+  }
+  // Heading wobble: a mean-reverting random walk; strays wobble more.
+  const jitter = kt.wanderJitter * (npc.stray > 0 ? 1.5 : 1);
+  npc.wander += ((nextFloat(rng) - 0.5) * 2 * jitter - npc.wander * 1.5) * dt;
+  // Sudden swerves: a sharp kick to the heading that wears off.
+  if (nextFloat(rng) < kt.swerveChance * dt) npc.wander += (nextFloat(rng) < 0.5 ? -1 : 1) * kt.swerveSize * (0.6 + 0.4 * nextFloat(rng));
+  const limit = Math.max(kt.wanderMax, kt.swerveSize);
+  npc.wander = Math.max(-limit, Math.min(limit, npc.wander));
+  // Pace drifts between ambling and hurrying.
+  npc.pace += ((nextFloat(rng) - 0.5) * 2 * NPC_TUNING.paceDrift - (npc.pace - 1) * 0.8) * dt;
+  npc.pace = Math.max(1 - kt.paceSwing, Math.min(1 + kt.paceSwing, npc.pace));
+  // Stopping dead in the aisle.
+  if (npc.pause > 0) npc.pause = Math.max(0, npc.pause - dt);
+  else if (walking && npc.stray === 0 && nextFloat(rng) < kt.pauseChance * dt) npc.pause = range(rng, kt.pauseTime);
+}
+
+const spots: { x: number; y: number }[] = [];
+/** A random floor spot beside a display, within reach and in plain sight of (x, y); null if none. */
+function pickDisplaySpot(world: World, x: number, y: number): { x: number; y: number } | null {
+  const grid = world.grid;
+  const R = NPC_TUNING.detourRadius;
+  spots.length = 0;
+  for (let r = Math.floor(y - R); r <= Math.floor(y + R); r++) {
+    for (let c = Math.floor(x - R); c <= Math.floor(x + R); c++) {
+      if (blocksShopper(grid, c, r) || tileAt(grid, c, r) === Tile.Exit) continue;
+      const sx = c + 0.5;
+      const sy = r + 0.5;
+      const d = Math.hypot(sx - x, sy - y);
+      if (d > R || d < 1) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(grid, c + dx, r + dy) === Tile.Shelf)) continue;
+      if (!clearLine(grid, x, y, sx, sy)) continue;
+      spots.push({ x: sx, y: sy });
+    }
+  }
+  if (spots.length === 0) return null;
+  return { ...spots[Math.floor(nextFloat(world.rng) * spots.length)] };
+}
+
+function clearLine(grid: Grid, x0: number, y0: number, x1: number, y1: number): boolean {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.2);
+  for (let i = 1; i < n; i++) {
+    const f = i / n;
+    if (blocksShopper(grid, Math.floor(x0 + (x1 - x0) * f), Math.floor(y0 + (y1 - y0) * f))) return false;
+  }
+  return true;
 }

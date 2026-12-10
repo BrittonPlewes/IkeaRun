@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import store01 from '../src/level/levels/store-01.json';
+import store02 from '../src/level/levels/store-02.json';
 import { parseLevel, type ParsedLevel } from '../src/level/loader';
 import type { LevelObject } from '../src/level/schema';
 import { Tile, isSolid, tileAt } from '../src/sim/grid';
@@ -164,5 +165,45 @@ describe('re-entry', () => {
     run(w, { moveX: 1, moveY: 0 }, 2);
     run(w, STILL, 6);
     expect(w.npcs.some((n) => n.active)).toBe(true);
+  });
+});
+
+describe('erratic shoppers', () => {
+  it('stop dead, wander off route, double back and cross over to displays', () => {
+    const w = worldOf(parseLevel(store02), 3);
+    startClock(w);
+    const seen = { pause: false, offRoute: false, backtrack: false, detour: false };
+    run(w, STILL, 60, (w) => {
+      for (const n of w.npcs) {
+        if (n.pause > 0) seen.pause = true;
+        if (n.strayDir !== null) seen.offRoute = true;
+      }
+      for (const g of w.groups) {
+        if (g.state === 'backtrack') seen.backtrack = true;
+        if (g.target) seen.detour = true;
+      }
+    });
+    expect(seen).toEqual({ pause: true, offRoute: true, backtrack: true, detour: true });
+  });
+
+  it('never step into a secret passage, however they wander', () => {
+    const w = worldOf(parseLevel(store02), 5);
+    startClock(w);
+    let inSecret = false;
+    run(w, STILL, 90, (w) => {
+      for (const n of w.npcs) if (n.active && tileAt(w.grid, Math.floor(n.pos.x), Math.floor(n.pos.y)) === Tile.Secret) inSecret = true;
+    });
+    expect(inSecret).toBe(false);
+  });
+
+  it('scripted groups (fixed speed) stay predictable: no doubling back or detours', () => {
+    const level = parseLevel(makeLevel(store01.tiles, { zones: store01.zones, zoneDefs: store01.zoneDefs as never, objects: [group(1, 2, 3, 1.2)] }));
+    const w = worldOf(level);
+    startClock(w);
+    run(w, STILL, 60, (w) => {
+      expect(w.groups[0].state).not.toBe('backtrack');
+      expect(w.groups[0].target).toBeNull();
+      for (const n of w.npcs) expect(n.pause).toBe(0);
+    });
   });
 });

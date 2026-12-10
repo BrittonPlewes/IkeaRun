@@ -1,17 +1,20 @@
 import { computeAisleField } from '../sim/aisle';
 import { isNpcKind, type NpcGroupDef } from '../sim/crowd';
+import { CART_TUNING, type CartDef } from '../sim/cart';
 import type { FloorItemDef } from '../sim/floor-items';
 import type { Shelf } from '../sim/entities';
 import { computeExitDistance, computeExitFlow } from '../sim/navigation';
 import { createGrid, Dir, Tile, isSolid, tileAt, type DirKind, type Grid, type TileKind } from '../sim/grid';
 import { vec, type Vec2 } from '../sim/vec';
-import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isKnownItem, type DisplayStyle } from './catalog';
+import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isBulky, isKnownItem, type DisplayStyle } from './catalog';
 import { DISGUISE_LOOKS, FACINGS, PROP_KINDS, PROP_RULES, type DisguiseLook, type Facing, type PropKind } from './props';
 import { OBJECT_TYPES, PALETTES, TILE_LEGEND, type LevelData } from './schema';
 
 /** A stocked tile plus how it's presented (rendering only; the sim just sees a Shelf). */
 export interface StockedDisplay extends Shelf {
   display: DisplayStyle;
+  /** Rack location sign, e.g. "A4". */
+  label?: string;
 }
 
 export interface PlacedProp {
@@ -38,6 +41,8 @@ export interface ParsedLevel {
   shelves: StockedDisplay[];
   npcGroups: NpcGroupDef[];
   floorItems: FloorItemDef[];
+  /** Parked shopping carts. */
+  carts: CartDef[];
   props: PlacedProp[];
   disguises: Disguise[];
   /** Shoppers' route to the exit; shared by every run of this level. */
@@ -85,6 +90,10 @@ export function parseLevel(raw: unknown): ParsedLevel {
   for (const [key, def] of Object.entries(data.zoneDefs)) {
     if ([...key].length !== 1) problems.push(`zone key "${key}" must be a single character`);
     if (!PALETTES.includes(def.palette)) problems.push(`zone "${key}" has unknown palette "${def.palette}"`);
+    if (def.singleAisle !== undefined && typeof def.singleAisle !== 'boolean' && !['n', 's', 'e', 'w'].includes(def.singleAisle)) {
+      problems.push(`zone "${key}" singleAisle must be true, false, or a direction (n, s, e, w)`);
+    }
+    if (def.shelving !== undefined && def.shelving !== 'shelf' && def.shelving !== 'rack') problems.push(`zone "${key}" has unknown shelving "${def.shelving}" (shelf, rack)`);
     if (def.disguise !== undefined && !DISGUISE_LOOKS.includes(def.disguise)) problems.push(`zone "${key}" has unknown disguise "${def.disguise}" (${DISGUISE_LOOKS.join(', ')})`);
   }
 
@@ -139,7 +148,9 @@ export function parseLevel(raw: unknown): ParsedLevel {
   // The grid is structurally valid; now check that the level is playable.
   const shelves = parseShelves(data, grid, problems);
   const floorItems = parseFloorItems(data, grid, spawns[0], problems);
+  const carts = parseCarts(data, grid, problems);
   checkPlayable(data, grid, spawns[0], shelves, floorItems, problems);
+  checkCartable(data, grid, shelves, carts, problems);
   const exitDistance = computeExitDistance(grid);
   const npcGroups = parseNpcGroups(data, grid, exitDistance, problems);
   const props = parseProps(data, grid, shelves, problems);
@@ -147,7 +158,7 @@ export function parseLevel(raw: unknown): ParsedLevel {
   if (problems.length) throw new LevelError(id, problems);
 
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, props, disguises, exitFlow: computeExitFlow(grid, exitDistance) };
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, exitFlow: computeExitFlow(grid, exitDistance) };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {
@@ -201,6 +212,70 @@ function parseFloorItems(data: LevelData, grid: Grid, spawn: Vec2, problems: str
     seen.add(o.y * grid.width + o.x);
   });
   return out;
+}
+
+const FACING_ANGLE: Record<string, number> = { e: 0, s: Math.PI / 2, w: Math.PI, n: -Math.PI / 2 };
+
+/** Parked carts stand on open floor, clear of walls. */
+function parseCarts(data: LevelData, grid: Grid, problems: string[]): CartDef[] {
+  const out: CartDef[] = [];
+  data.objects.forEach((o, i) => {
+    if (o.type !== 'cart') return;
+    const where = `cart object ${i} at (${o.x}, ${o.y})`;
+    const facing = o.facing ?? 'e';
+    if (!(facing in FACING_ANGLE)) {
+      problems.push(`${where} has unknown facing "${facing}" (n, s, e, w)`);
+      return;
+    }
+    const heading = FACING_ANGLE[facing];
+    const pos = vec(o.x + 0.5, o.y + 0.5);
+    const t = CART_TUNING;
+    for (const s of [-1, 1]) {
+      const cx = pos.x + Math.cos(heading) * t.halfSpan * s;
+      const cy = pos.y + Math.sin(heading) * t.halfSpan * s;
+      const r = t.radius;
+      for (let row = Math.floor(cy - r); row <= Math.floor(cy + r); row++) {
+        for (let col = Math.floor(cx - r); col <= Math.floor(cx + r); col++) {
+          const tile = tileAt(grid, col, row);
+          if (!isSolid(grid, col, row) && tile !== Tile.Secret) continue;
+          const dx = cx - Math.max(col, Math.min(cx, col + 1));
+          const dy = cy - Math.max(row, Math.min(cy, row + 1));
+          if (dx * dx + dy * dy < r * r - 1e-9) {
+            problems.push(`${where} overlaps the wall or shelf at (${col}, ${row})`);
+            return;
+          }
+        }
+      }
+    }
+    out.push({ pos, heading });
+  });
+  return out;
+}
+
+/**
+ * Bulky list items need a cart: some cart has to be able to roll (no secret
+ * passages) to each of them and on to the exit.
+ */
+function checkCartable(data: LevelData, grid: Grid, shelves: StockedDisplay[], carts: CartDef[], problems: string[]): void {
+  const bulky = [...new Set(data.shoppingList.filter(isBulky))];
+  if (bulky.length === 0) return;
+  if (carts.length === 0) {
+    problems.push(`shopping list has bulky items (${bulky.join(', ')}) but the level has no carts`);
+    return;
+  }
+  const rolls = new Uint8Array(grid.width * grid.height);
+  for (const c of carts) {
+    const seen = floodFrom(grid, Math.floor(c.pos.x), Math.floor(c.pos.y), true);
+    seen.forEach((v, i) => (rolls[i] ||= v));
+  }
+  const can = (c: number, r: number) => c >= 0 && r >= 0 && c < grid.width && r < grid.height && rolls[r * grid.width + c] === 1;
+  let exit = false;
+  for (let i = 0; i < grid.tiles.length; i++) if (grid.tiles[i] === Tile.Exit && rolls[i]) exit = true;
+  if (!exit) problems.push('no cart can roll to an exit "E" (carts do not fit through secret passages)');
+  for (const id of bulky) {
+    const ok = shelves.some((s) => s.stock.includes(id) && (can(s.col - 1, s.row) || can(s.col + 1, s.row) || can(s.col, s.row - 1) || can(s.col, s.row + 1)));
+    if (!ok) problems.push(`bulky list item ${id} isn't stocked anywhere a cart can reach`);
+  }
 }
 
 function parseProps(data: LevelData, grid: Grid, shelves: StockedDisplay[], problems: string[]): PlacedProp[] {
@@ -292,7 +367,10 @@ function parseShelves(data: LevelData, grid: Grid, problems: string[]): StockedD
         if (size && !rule.fits.includes(size)) problems.push(`${where}: ${id} is ${size} and doesn't fit a ${display} (fits ${rule.fits.join(', ')})`);
       }
     }
-    shelves.push({ col: o.x, row: o.y, stock, display });
+    if (o.label !== undefined && (typeof o.label !== 'string' || o.label.length < 1 || o.label.length > 4)) {
+      problems.push(`${where} label must be 1 to 4 characters`);
+    }
+    shelves.push({ col: o.x, row: o.y, stock, display, label: o.label });
   });
   return shelves;
 }
@@ -357,12 +435,14 @@ function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[
   }
 }
 
-function floodFrom(grid: Grid, col: number, row: number): Uint8Array {
+/** Open tiles reachable on foot (or, for a cart, without secret passages). */
+function floodFrom(grid: Grid, col: number, row: number, cart = false): Uint8Array {
   const seen = new Uint8Array(grid.width * grid.height);
   const stack: [number, number][] = [[col, row]];
   while (stack.length) {
     const [c, r] = stack.pop()!;
     if (c < 0 || r < 0 || c >= grid.width || r >= grid.height || isSolid(grid, c, r)) continue;
+    if (cart && tileAt(grid, c, r) === Tile.Secret) continue;
     const i = r * grid.width + c;
     if (seen[i]) continue;
     seen[i] = 1;
