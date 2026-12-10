@@ -11,6 +11,7 @@ import type { World } from './world';
  * of the basket). Parked, it rolls and spins freely when shoved. Pushed, the
  * cart and the player move as one rig pivoting about the player at the handle:
  * it builds speed slowly, turns gradually, and slides wide at speed.
+ * Shoppers push carts too (see npc-carts.ts): the same rig, pivoting about them.
  * Carts don't fit through secret passages.
  */
 export const CART_TUNING = {
@@ -75,7 +76,12 @@ export interface Cart {
   prevHeading: number;
   /** rad/s */
   spin: number;
+  /** Pushed by the player. */
   held: boolean;
+  /** Index of the shopper pushing it, or -1. */
+  pusher: number;
+  /** Where it was parked at the start: shoppers' carts go back here when they leave. */
+  home: { x: number; y: number; heading: number };
   /** What's in the basket (a sub-multiset of world.basket). */
   contents: string[];
 }
@@ -94,6 +100,8 @@ export function createCarts(defs: readonly CartDef[]): Cart[] {
     prevHeading: d.heading,
     spin: 0,
     held: false,
+    pusher: -1,
+    home: { x: d.pos.x, y: d.pos.y, heading: d.heading },
     contents: [],
   }));
 }
@@ -133,6 +141,7 @@ export function grabbableCart(world: World): number {
   let best = -1;
   let bestGap: number = t.grabReach;
   world.carts.forEach((c, i) => {
+    if (c.pusher >= 0) return; // someone else's
     for (const s of [-1, 1]) {
       const x = c.pos.x + Math.cos(c.heading) * t.halfSpan * s;
       const y = c.pos.y + Math.sin(c.heading) * t.halfSpan * s;
@@ -267,13 +276,14 @@ export function rigOf(world: World, cart: Cart): Rig {
   const t = CART_TUNING;
   const p = world.player;
   const mass = cartMass(cart);
-  if (cart.held) {
+  const by = cart.held ? p : cart.pusher >= 0 ? world.npcs[cart.pusher] : undefined;
+  if (by) {
     return {
       cart,
-      pivot: p.pos,
-      vel: p.vel,
-      mass: mass + PLAYER_TUNING.mass,
-      points: [{ off: 0, radius: p.radius }, { off: t.handle - t.halfSpan, radius: t.radius }, { off: t.handle + t.halfSpan, radius: t.radius }],
+      pivot: by.pos,
+      vel: by.vel,
+      mass: mass + by.mass,
+      points: [{ off: 0, radius: by.radius }, { off: t.handle - t.halfSpan, radius: t.radius }, { off: t.handle + t.halfSpan, radius: t.radius }],
     };
   }
   return { cart, pivot: cart.pos, vel: cart.vel, mass, points: [{ off: -t.halfSpan, radius: t.radius }, { off: t.halfSpan, radius: t.radius }] };
@@ -373,7 +383,10 @@ export function resolveRigVsGrid(grid: Grid, rig: Rig): number {
 /** A cart's circle, standing in as an ordinary body for contacts and floor items. */
 export interface CartProxy extends Body {
   cart: number;
+  /** Pushed by the player. */
   held: boolean;
+  /** Pushed by this shopper, or -1. */
+  pusher: number;
   /** Offset along the heading from the rig's pivot. */
   off: number;
   x0: number;
@@ -388,7 +401,7 @@ export function cartProxies(world: World): CartProxy[] {
   world.carts.forEach((cart, i) => {
     const rig = rigOf(world, cart);
     for (const pt of rig.points) {
-      if (cart.held && pt.off === 0) continue;
+      if ((cart.held || cart.pusher >= 0) && pt.off === 0) continue; // the pusher is a body already
       const [ox, oy] = pointOffset(rig, pt.off);
       const x = rig.pivot.x + ox;
       const y = rig.pivot.y + oy;
@@ -396,7 +409,7 @@ export function cartProxies(world: World): CartProxy[] {
       const vy = rig.vel.y + cart.spin * ox;
       out.push({
         pos: vec(x, y), prevPos: vec(x, y), vel: vec(vx, vy), radius: pt.radius, mass: rig.mass, facing: cart.heading,
-        cart: i, held: cart.held, off: pt.off, x0: x, y0: y, vx0: vx, vy0: vy,
+        cart: i, held: cart.held, pusher: cart.pusher, off: pt.off, x0: x, y0: y, vx0: vx, vy0: vy,
       });
     }
   });
@@ -416,10 +429,10 @@ export function applyProxies(world: World, proxies: readonly CartProxy[]): void 
   }
 }
 
-/** Integrate a parked cart (a pushed one moves with the player). */
+/** Integrate a parked cart (a pushed one moves with whoever is pushing it). */
 export function integrateCart(cart: Cart, dt: number): void {
   cart.heading += cart.spin * dt;
-  if (cart.held) return;
+  if (cart.held || cart.pusher >= 0) return;
   cart.pos.x += cart.vel.x * dt;
   cart.pos.y += cart.vel.y * dt;
 }

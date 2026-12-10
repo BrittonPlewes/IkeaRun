@@ -51,6 +51,8 @@ export interface ParsedLevel {
   entrances: { col: number; row: number }[];
   /** Kronor you may spend this run. */
   budget: number;
+  /** Spare carts shoppers leave in each department. */
+  cartReserve: number;
 }
 
 export class LevelError extends Error {
@@ -149,6 +151,7 @@ export function parseLevel(raw: unknown): ParsedLevel {
     if (!OBJECT_TYPES.includes(o.type)) problems.push(`object ${i} has unknown type "${o.type}"`);
     if (!(o.x >= 0 && o.x < width && o.y >= 0 && o.y < height)) problems.push(`object ${i} (${o.type}) is out of bounds`);
   });
+  if (data.cartReserve !== undefined && !(Number.isInteger(data.cartReserve) && data.cartReserve >= 0)) problems.push('"cartReserve" must be a whole number, 0 or more');
   if (!isStringArray(data.shoppingList)) problems.push('"shoppingList" must be an array of item ids');
   else if (data.budget !== undefined) {
     const need = totalPrice(data.shoppingList);
@@ -171,7 +174,8 @@ export function parseLevel(raw: unknown): ParsedLevel {
 
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
   const budget = data.budget ?? suggestedBudget(data.shoppingList);
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, exitFlow: computeExitFlow(grid, exitDistance), entrances };
+  const cartReserve = data.cartReserve ?? 1;
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, exitFlow: computeExitFlow(grid, exitDistance), entrances };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {
@@ -188,7 +192,9 @@ function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array,
       if (!Array.isArray(o.kinds) || o.kinds.length !== o.count) problems.push(`${where} kinds must list exactly ${o.count} entries`);
       else o.kinds.forEach((k) => isNpcKind(k) || problems.push(`${where} has unknown kind "${k}" (child, adult or elder)`));
     }
-    groups.push({ x: o.x, y: o.y, count: o.count, speed: o.speed, kinds: o.kinds });
+    if (o.cart !== undefined && typeof o.cart !== 'boolean') problems.push(`${where} cart must be true or false`);
+    if (o.cart && o.kinds?.every((k) => k === 'child')) problems.push(`${where} needs a grown-up to push the cart`);
+    groups.push({ x: o.x, y: o.y, count: o.count, speed: o.speed, kinds: o.kinds, cart: o.cart });
   });
   return groups;
 }

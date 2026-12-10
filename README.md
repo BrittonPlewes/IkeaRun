@@ -19,7 +19,8 @@ It's built with TypeScript and [three.js](https://threejs.org/).
   caught is the only way to lose.
 - **Bulky flat-packs need a cart.** Grab one from a cart bay, push it to the warehouse rack shown
   on your list, and drive it out. Carts are heavy and drifty and won't fit through secret
-  passages. Ram a loose floor item hard enough and it smashes.
+  passages. Ram a loose floor item hard enough and it smashes. Some shoppers take carts too, but
+  they always leave a spare in each cart bay for you.
 - **Mind the budget.** Every item has a price, and each store gives you enough money for your
   list twice over. Brush past something you don't need and you've bought it. Spend too much
   on extras and you can't afford the things on your list, so take an extra to any display that
@@ -53,7 +54,7 @@ sound and switch stores. Add `?touch=1` to the URL to try the phone controls on 
 
 1. **Opening Day**: living room, bedroom and kitchen, with only a few shoppers about, to learn the ropes.
 2. **The Showroom**: a bigger maze with more shortcuts and more people.
-3. **The Warehouse**: flat-packs, carts and racks.
+3. **The Warehouse**: flat-packs, carts and racks, and shoppers pushing carts of their own.
 
 The game starts in Opening Day. Each store's exit is signposted with the store it leads to, and
 after checkout you can head straight on to it (Enter, or tap), or go again (R / ↻).
@@ -131,7 +132,8 @@ Tile legend:
 | `N` | Entrance doors: solid wall with closed double doors drawn on it, by the start |
 
 Object types (displays, props, carts, shopper groups) and zone options are documented in
-`src/level/schema.ts`. If anything is wrong, the loader reports every problem it finds.
+`src/level/schema.ts`. A shopper group with `"cart": true` picks up a spare cart from a bay it
+passes; `cartReserve` (default 1) is how many spares shoppers must leave in each department. If anything is wrong, the loader reports every problem it finds.
 
 ## Credits
 

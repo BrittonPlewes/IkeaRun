@@ -2,11 +2,12 @@ import { CATALOG, isBulky, priceOf, totalPrice } from '../level/catalog';
 import {
   CART_TUNING, applyProxies, cartCircles, cartProxies, createCarts, grabOrRelease, handItems, heldCart, integrateCart,
   itemsWithYou, removeFromPlayer, resolveRigVsGrid, rigMass, rigOf, rollParkedCart, steerHeldCart, syncHeldCart,
-  type Cart, type CartDef,
+  type Cart, type CartDef, type CartProxy,
 } from './cart';
 import { resolveCircleVsGrid } from './collision';
 import { solveContacts } from './contacts';
 import { blocksShopper, removeExitedNpcs, spawnCrowd, steerCrowd, type NpcGroupDef } from './crowd';
+import { syncPushedCarts, updateNpcCarts } from './npc-carts';
 import { PLAYER_TUNING, type Npc, type NpcGroup, type Player, type Shelf } from './entities';
 import type { SimEvent } from './events';
 import { Tile, tileAt, zoneAt, type Grid } from './grid';
@@ -38,6 +39,8 @@ export interface WorldInit {
   seed?: number;
   /** Kronor you may spend. Unlimited if omitted. */
   budget?: number;
+  /** Spare carts shoppers leave in each department, so there's always one for you. Default 1. */
+  cartReserve?: number;
 }
 
 export interface World {
@@ -71,6 +74,8 @@ export interface World {
   touchingFloor: Map<number, number>;
   /** Shopping carts, parked or pushed. */
   carts: Cart[];
+  /** Spare (empty, parked) carts shoppers must leave in each department. */
+  cartReserve: number;
   /** Floor items smashed with a cart (charged at checkout). */
   broken: string[];
   /** Time added to the clock (breakages, at checkout). */
@@ -131,6 +136,7 @@ export function createWorld(init: WorldInit): World {
     floorItems: createFloorItems(init.floorItems ?? []),
     touchingFloor: new Map(),
     carts: createCarts(init.carts ?? []),
+    cartReserve: init.cartReserve ?? 1,
     broken: [],
     penalties: [],
     onExit: false,
@@ -199,7 +205,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   } else {
     steerPlayer(world, playing ? input : { moveX: 0, moveY: 0 }, dt);
   }
-  for (const c of world.carts) if (!c.held) rollParkedCart(c, dt);
+  for (const c of world.carts) if (!c.held && c.pusher < 0) rollParkedCart(c, dt);
   if (crowdActive) steerCrowd(world, dt);
   if (world.phase === 'running') steerStaff(world, dt);
   else for (const s of world.staff) s.vel.x = s.vel.y = 0;
@@ -209,6 +215,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   for (const c of world.carts) integrateCart(c, dt);
   syncHeldCart(world);
   if (crowdActive) for (const n of world.npcs) if (n.active) integrate(n.pos, n.vel, dt);
+  syncPushedCarts(world);
   for (const s of world.staff) integrate(s.pos, s.vel, dt);
 
   // 3. Bodies push each other, then walls push everyone. Carts take part through stand-in bodies.
@@ -226,12 +233,16 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   syncHeldCart(world);
   if (!heldCart(world)) resolveCircleVsGrid(world.grid, p.pos, p.vel, p.radius);
   if (crowdActive) for (const n of world.npcs) if (n.active) resolveCircleVsGrid(world.grid, n.pos, n.vel, n.radius, blocksShopper);
+  syncPushedCarts(world);
   for (const s of world.staff) resolveCircleVsGrid(world.grid, s.pos, s.vel, s.radius);
 
   // 4. Game rules.
   updateDecoyThud(world, input);
   updateZone(world);
-  if (crowdActive) removeExitedNpcs(world);
+  if (crowdActive) {
+    removeExitedNpcs(world);
+    updateNpcCarts(world, dt);
+  }
   if (world.phase === 'running') {
     updatePickups(world, dt);
     updateCheckout(world);
@@ -247,6 +258,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
 /** A cart hitting a floor item hard enough smashes it, unless it's something you still need (then it just goes in the cart). */
 function smash(world: World, f: FloorItem, body: object, closing: number): boolean {
   if (!('cart' in body) || world.phase !== 'running' || closing < CART_TUNING.breakSpeed) return false;
+  if ((body as CartProxy).pusher >= 0) return false; // a shopper's cart: not your problem
   if (isStillNeeded(world.shoppingList, world.basket, f.itemId)) return false;
   world.broken.push(f.itemId);
   f.smashed = true;

@@ -35,6 +35,9 @@ collect listed items, exit fast, avoid breaking/buying extras.
   While pushing with keys, controls are cart-space: up pushes, back brakes then reverses, left/right turn.
   On touch the stick steers the cart toward where you point (like walking), softened for thumbs. Carts don't fit through secret passages (park it and come back).
 - Bulky flat-packs (warehouse racks with location labels, some showroom pallets) need a cart.
+- Some shoppers push carts (npcGroup `cart`): they take spares from cart bays they pass, but leave
+  `cartReserve` (default 1) spares per department for the player. Wedged carts get abandoned;
+  carts that leave through the checkout return to their bay. They never smash things on your bill.
 - NPCs have their own inertia and shove back; impact speed scales how far they scatter.
 - Physics: hand-rolled 2D (circles vs grid tiles), no physics library.
 - Shortcuts: disguised among ordinary set dressing (closets, doors, curtains). Plenty of decoys

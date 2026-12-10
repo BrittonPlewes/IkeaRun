@@ -49,6 +49,7 @@ const newWorld = (level: ParsedLevel): World =>
     carts: level.carts,
     exitFlow: level.exitFlow,
     budget: level.budget,
+    cartReserve: level.cartReserve,
   });
 
 try {

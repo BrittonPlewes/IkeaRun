@@ -33,7 +33,7 @@ export function solveContacts(world: World, carts: readonly CartProxy[] = [], cr
     if (!n.active || !crowd) return;
     bodies.push(n);
     npcIds.push(i);
-    rigs.push(-1);
+    rigs.push(world.groups[n.group].cart >= 0 && world.carts[world.groups[n.group].cart].pusher === i ? world.groups[n.group].cart : -1);
   });
   for (const s of crowd ? world.staff : []) {
     bodies.push(s);

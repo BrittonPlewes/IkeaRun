@@ -68,3 +68,6 @@ export const isSolidKind = (t: TileKind): boolean => t === Tile.Wall || t === Ti
 
 /** Out-of-bounds counts as solid so nothing escapes the map. */
 export const isSolid = (g: Grid, col: number, row: number): boolean => isSolidKind(tileAt(g, col, row));
+
+/** Shoppers don't know the secret passages: to them a curtain is a wall. */
+export const blocksShopper = (g: Grid, col: number, row: number): boolean => isSolid(g, col, row) || tileAt(g, col, row) === Tile.Secret;

@@ -1,7 +1,8 @@
 import { resolveCircleVsGrid } from './collision';
 import { KIND_TUNING, NPC_KINDS, NPC_TUNING, type Npc, type NpcGroup, type NpcKind } from './entities';
-import { Tile, isSolid, tileAt, type Grid } from './grid';
+import { Tile, blocksShopper, tileAt, type Grid } from './grid';
 import { sampleFlow } from './navigation';
+import { cartPusher, onShopperLeft, steerPushedCart } from './npc-carts';
 import { nextFloat, type Rng } from './rng';
 import { vec, type Vec2 } from './vec';
 import type { World } from './world';
@@ -14,10 +15,11 @@ export interface NpcGroupDef {
   speed?: number;
   /** Exact make-up of the group; random mix if omitted. */
   kinds?: NpcKind[];
+  /** One of them pushes a cart: they pick up a spare from a cart bay they pass. */
+  cart?: boolean;
 }
 
-/** Shoppers don't know the secret passages: to them a curtain is a wall. */
-export const blocksShopper = (grid: Grid, col: number, row: number): boolean => isSolid(grid, col, row) || tileAt(grid, col, row) === Tile.Secret;
+export { blocksShopper };
 
 const range = (rng: Rng, [lo, hi]: readonly [number, number]) => lo + (hi - lo) * nextFloat(rng);
 
@@ -32,7 +34,10 @@ function pickKind(rng: Rng, index: number): NpcKind {
 /** Create shoppers for each group definition, clustered around its tile. */
 export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
   defs.forEach((def, g) => {
-    const group: NpcGroup = { members: [], state: 'walk', target: null, timer: range(world.rng, NPC_TUNING.walkTime), swarm: 0, reentry: 0, scripted: def.speed !== undefined };
+    const group: NpcGroup = {
+      members: [], state: 'walk', target: null, timer: range(world.rng, NPC_TUNING.walkTime), swarm: 0, reentry: 0, scripted: def.speed !== undefined,
+      wantsCart: def.cart === true, cart: -1, fetch: -1, fetchTime: 0, cartCooldown: 0, stuck: 0,
+    };
     world.groups.push(group);
     for (let k = 0; k < def.count; k++) {
       const kind = def.kinds?.[k] ?? pickKind(world.rng, k);
@@ -105,6 +110,8 @@ export function steerCrowd(world: World, dt: number): void {
   world.hash.clear();
   world.npcs.forEach((n, i) => n.active && world.hash.insert(i, n.pos.x, n.pos.y));
   const player = world.player.pos;
+  // Pushed carts only turn while their shopper steers them.
+  for (const c of world.carts) if (c.pusher >= 0) c.spin = 0;
 
   for (let i = 0; i < world.npcs.length; i++) {
     const npc = world.npcs[i];
@@ -120,6 +127,9 @@ export function steerCrowd(world: World, dt: number): void {
     const group = world.groups[npc.group];
     const fixedSpeed = group.scripted;
     const swarming = group.swarm > 0;
+    const cart = group.cart >= 0 && world.carts[group.cart].pusher === i ? world.carts[group.cart] : undefined;
+    const fetching = group.fetch >= 0 ? cartPusher(world, group) === i : false;
+    const waiting = group.fetch >= 0 && !fetching;
     let dx = 0;
     let dy = 0;
     let accel: number = t.accel;
@@ -140,13 +150,28 @@ export function steerCrowd(world: World, dt: number): void {
       space = t.swarmPersonalSpace;
       npc.stray = 0;
     } else {
-      if (!fixedSpeed) jitterShopper(world, npc, dt, group.state === 'walk');
+      if (!fixedSpeed) jitterShopper(world, npc, dt, group.state === 'walk' && !waiting);
+      // Whoever has the cart (or is off to get one) sticks to it.
+      if (cart || fetching) {
+        npc.stray = 0;
+        npc.strayDir = null;
+      }
       const straying = npc.stray > 0;
-      const paused = npc.pause > 0 && !straying;
+      const paused = (npc.pause > 0 && !straying && !fetching) || waiting;
 
       let speed = 0;
       let wobble = true;
-      if (paused) {
+      if (fetching) {
+        // Off to grab a spare cart.
+        const c = world.carts[group.fetch];
+        const tx = c.pos.x - npc.pos.x;
+        const ty = c.pos.y - npc.pos.y;
+        const td = Math.hypot(tx, ty);
+        flowTmp.x = td > 1e-6 ? tx / td : 0;
+        flowTmp.y = td > 1e-6 ? ty / td : 0;
+        speed = npc.speed;
+        wobble = false;
+      } else if (paused) {
         speed = 0;
       } else if (straying && npc.strayDir !== null) {
         // Off in a direction of their own; turn away from walls (and curtains: they don't know).
@@ -158,8 +183,11 @@ export function steerCrowd(world: World, dt: number): void {
         flowTmp.y = Math.sin(npc.strayDir);
         speed = npc.speed * npc.pace;
       } else if (group.state === 'walk' || straying) {
-        sampleFlow(world.grid, world.exitFlow, npc.pos.x, npc.pos.y, flowTmp);
+        // With a cart, follow the route from where the cart is: it gets to the corners first.
+        sampleFlow(world.grid, world.exitFlow, cart?.pos.x ?? npc.pos.x, cart?.pos.y ?? npc.pos.y, flowTmp);
+        if (cart && flowTmp.x === 0 && flowTmp.y === 0) sampleFlow(world.grid, world.exitFlow, npc.pos.x, npc.pos.y, flowTmp);
         speed = npc.speed * npc.pace;
+        if (cart) wobble = false;
       } else if (group.state === 'backtrack') {
         // Forgot something: back up the route, against the arrows.
         sampleFlow(world.grid, world.exitFlow, npc.pos.x, npc.pos.y, flowTmp);
@@ -192,7 +220,8 @@ export function steerCrowd(world: World, dt: number): void {
       }
 
       // Cohesion: drift back toward the group, unless off on their own or stopped dead.
-      if (!straying && !paused) {
+      // (The one with the cart leads; the rest keep up.)
+      if (!straying && !paused && !cart && !fetching) {
         const cen = centroids[npc.group];
         const cxd = cen.x - npc.pos.x;
         const cyd = cen.y - npc.pos.y;
@@ -221,6 +250,13 @@ export function steerCrowd(world: World, dt: number): void {
       dy += oy * k;
     }
 
+    if (cart) {
+      // A cart goes where it points: swing it round, and only then push.
+      const d = steerPushedCart(cart, dx, dy);
+      dx = d.x;
+      dy = d.y;
+    }
+
     // Accelerate (slowly, unless swarming) toward the desired velocity.
     let ax = dx - npc.vel.x;
     let ay = dy - npc.vel.y;
@@ -232,7 +268,8 @@ export function steerCrowd(world: World, dt: number): void {
     }
     npc.vel.x += ax;
     npc.vel.y += ay;
-    if (Math.hypot(npc.vel.x, npc.vel.y) > 0.2) npc.facing = Math.atan2(npc.vel.y, npc.vel.x);
+    if (cart) npc.facing = cart.heading;
+    else if (Math.hypot(npc.vel.x, npc.vel.y) > 0.2) npc.facing = Math.atan2(npc.vel.y, npc.vel.x);
   }
 }
 
@@ -257,6 +294,7 @@ function updateGroups(world: World, dt: number): void {
       const sp = world.entrance;
       if (g.reentry <= 0 && Math.hypot(player.x - sp.x, player.y - sp.y) > t.reentryClearance) {
         placeGroup(world, g, sp.x, sp.y);
+        g.fetch = -1;
         g.state = 'walk';
         g.target = null;
         g.timer = range(world.rng, t.walkTime);
@@ -273,7 +311,7 @@ function updateGroups(world: World, dt: number): void {
     }
     g.timer -= dt;
     if (g.timer <= 0) {
-      const erratic = !g.scripted;
+      const erratic = !g.scripted && g.cart < 0 && g.fetch < 0;
       g.target = null;
       if (g.state !== 'walk') {
         g.state = 'walk';
@@ -308,6 +346,7 @@ export function removeExitedNpcs(world: World): void {
   for (const npc of world.npcs) {
     if (!npc.active || tileAt(world.grid, Math.floor(npc.pos.x), Math.floor(npc.pos.y)) !== Tile.Exit) continue;
     npc.active = false;
+    onShopperLeft(world, world.npcs.indexOf(npc));
     const g = world.groups[npc.group];
     if (g.members.every((id) => !world.npcs[id].active)) g.reentry = NPC_TUNING.reentryDelay;
   }

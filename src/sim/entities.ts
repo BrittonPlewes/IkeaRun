@@ -82,6 +82,17 @@ export interface NpcGroup {
   reentry: number;
   /** Fixed speed from the level file: no wobble or wandering off (predictable, mostly for tests). */
   scripted: boolean;
+  /** Picks up a spare cart when passing one. */
+  wantsCart: boolean;
+  /** The cart one of them is pushing, or -1. */
+  cart: number;
+  /** The spare cart one of them is walking over to grab, or -1; and for how long so far. */
+  fetch: number;
+  fetchTime: number;
+  /** Seconds before they'll look for a cart again (after giving up on one). */
+  cartCooldown: number;
+  /** Seconds the cart has been wedged (barely moving while they try to walk). */
+  stuck: number;
 }
 
 /** Per-age behaviour. Children: small, fast, erratic, easily distracted. Elders: slow and steady. */

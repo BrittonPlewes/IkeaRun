@@ -35,7 +35,8 @@ export type LevelObject =
   | { type: 'shelf'; x: number; y: number; stock: string[]; display?: string; label?: string }
   /** A parked shopping cart on open floor. facing: the way its front points (default e). */
   | { type: 'cart'; x: number; y: number; facing?: string }
-  | { type: 'npcGroup'; x: number; y: number; count: number; speed?: number; kinds?: ('child' | 'adult' | 'elder')[] }
+  /** Shoppers. cart: one of them picks up a spare cart from a bay they pass, and pushes it. */
+  | { type: 'npcGroup'; x: number; y: number; count: number; speed?: number; kinds?: ('child' | 'adult' | 'elder')[]; cart?: boolean }
   /** One product standing loose on the floor; tucks itself against an adjacent wall or shelf. */
   | { type: 'floorItem'; x: number; y: number; item: string }
   /**
@@ -62,6 +63,8 @@ export interface LevelData {
   budget?: number;
   /** Id of the store the exit leads to (signposted over the exit; offered after checkout). */
   next?: string;
+  /** Spare carts shoppers must leave in each department (zone), so the player can always get one. Default 1. */
+  cartReserve?: number;
 }
 
 /**
