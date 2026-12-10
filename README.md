@@ -63,7 +63,13 @@ npm run build      # type-check and build a static site into dist/
 npm run preview    # serve the built site locally
 ```
 
-`dist/` is a plain static site, so it can go on any static host.
+`dist/` is a plain static site with relative paths, so it can go on any static host, at any sub-path.
+
+### GitHub Pages
+
+The workflow in `.github/workflows/deploy.yml` tests, builds and publishes the game on every push
+to `main`. To turn it on once: in the repo go to **Settings → Pages → Build and deployment**, and
+set **Source** to **GitHub Actions**. The game is then at `https://<user>.github.io/<repo>/`.
 
 ## How it's put together
 
