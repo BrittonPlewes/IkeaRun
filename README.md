@@ -114,5 +114,5 @@ Object types (displays, props, carts, shopper groups) and zone options are docum
 
 ## Credits
 
-The code, art and levels were written by [Claude](https://www.anthropic.com/claude) (Anthropic's
+Vibecoded by [Claude](https://www.anthropic.com/claude) (Anthropic's
 AI model) working in [Claude Code](https://claude.com/claude-code).
