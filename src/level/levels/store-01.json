@@ -72,7 +72,7 @@
   "objects": [
     {
       "type": "shelf",
-      "x": 10,
+      "x": 9,
       "y": 2,
       "display": "pedestal",
       "stock": [
@@ -81,7 +81,7 @@
     },
     {
       "type": "shelf",
-      "x": 17,
+      "x": 16,
       "y": 4,
       "display": "floor",
       "stock": [
@@ -91,7 +91,7 @@
     },
     {
       "type": "shelf",
-      "x": 28,
+      "x": 27,
       "y": 4,
       "display": "pedestal",
       "stock": [
@@ -100,7 +100,7 @@
     },
     {
       "type": "shelf",
-      "x": 21,
+      "x": 20,
       "y": 2,
       "display": "shelf",
       "stock": [
@@ -111,7 +111,7 @@
     },
     {
       "type": "shelf",
-      "x": 6,
+      "x": 5,
       "y": 5,
       "display": "floor",
       "stock": [
@@ -130,8 +130,8 @@
     },
     {
       "type": "shelf",
-      "x": 23,
-      "y": 12,
+      "x": 24,
+      "y": 11,
       "display": "bin",
       "stock": [
         "FNÜGGEL",
@@ -144,7 +144,7 @@
     },
     {
       "type": "shelf",
-      "x": 33,
+      "x": 34,
       "y": 11,
       "display": "floor",
       "stock": [
@@ -153,7 +153,7 @@
     },
     {
       "type": "shelf",
-      "x": 8,
+      "x": 9,
       "y": 9,
       "display": "floor",
       "stock": [
@@ -162,8 +162,8 @@
     },
     {
       "type": "shelf",
-      "x": 30,
-      "y": 8,
+      "x": 31,
+      "y": 9,
       "display": "floor",
       "stock": [
         "BLOMSTRUT"
@@ -172,7 +172,7 @@
     {
       "type": "shelf",
       "x": 9,
-      "y": 15,
+      "y": 16,
       "display": "shelf",
       "stock": [
         "KNÄBBIG",
@@ -207,7 +207,7 @@
     {
       "type": "shelf",
       "x": 18,
-      "y": 15,
+      "y": 16,
       "display": "bin",
       "stock": [
         "PIPPLA",
@@ -372,7 +372,7 @@
     },
     {
       "type": "shelf",
-      "x": 10,
+      "x": 9,
       "y": 15,
       "stock": [
         "GLÖTTA",
@@ -383,8 +383,8 @@
     },
     {
       "type": "shelf",
-      "x": 27,
-      "y": 20,
+      "x": 26,
+      "y": 19,
       "stock": [
         "PLINKA",
         "PLINKA",
@@ -394,7 +394,7 @@
     },
     {
       "type": "shelf",
-      "x": 21,
+      "x": 20,
       "y": 1,
       "stock": [
         "SKIMLA",

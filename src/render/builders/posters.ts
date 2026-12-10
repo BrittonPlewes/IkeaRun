@@ -24,6 +24,9 @@ export const POSTER_SIZE = {
 } as const;
 
 /** Height of the board's top edge over each kind of display. */
+/** Enlarged (mobile) signs hang this much higher, so they don't cover what's under them. */
+export const BIG_SIGN_LIFT = 1.2;
+
 export const POSTER_TOP: Record<DisplayStyle, number> = { pedestal: 2.25, shelf: 2.5, bin: 1.85, floor: 2.4, rack: 2.75, pallet: 1.95 };
 
 const STRING = 0x5c5470;
@@ -65,7 +68,10 @@ export class Poster {
   private key = '';
   private readonly phase: number;
 
-  /** scale: bigger boards on small screens; they grow upward so they still clear the display. */
+  /**
+   * scale: bigger boards on small screens; they grow upward so they still clear the display,
+   * and hang a further 20% higher so the board doesn't hide the goods from the high camera.
+   */
   constructor(private readonly thumbnails: ReadonlyMap<string, string>, x: number, top: number, z: number, scale = 1) {
     const S = POSTER_SIZE;
     const p = parts();
@@ -76,7 +82,7 @@ export class Poster {
     this.texture.anisotropy = 4;
     this.material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
 
-    this.root.position.set(x, top + POSTER_SIZE.height * (scale - 1), z);
+    this.root.position.set(x, (top + POSTER_SIZE.height * (scale - 1)) * (scale > 1 ? BIG_SIGN_LIFT : 1), z);
     this.root.scale.setScalar(scale);
     this.phase = x * 1.3 + z * 0.7;
     // Strings straight up from the dowel ends.

@@ -11,7 +11,7 @@ import { buildDisguise, poseDisguise, type DisguiseParts } from './builders/disg
 import { buildItem } from './builders/items';
 import { BUBBLE_TUNING, FLOAT_TUNING, makeFloatLabel, makeSpeechBubble, updateFloatLabel, updateSpeechBubble, type FloatLabel, type FloatTone } from './builders/float-text';
 import { PriceTag } from './builders/price-tags';
-import { POSTER_TOP, Poster } from './builders/posters';
+import { BIG_SIGN_LIFT, POSTER_TOP, Poster } from './builders/posters';
 import { buildNpc } from './builders/npc';
 import { buildLevel } from './builders/level';
 import { displaySlots } from './builders/displays';
@@ -112,7 +112,7 @@ export class GameView {
     // Phones have very dense screens and small GPUs: render a little softer there.
     const coarse = window.matchMedia('(pointer: coarse)').matches;
     // Item signs are hard to read on a phone: make them half again as big.
-    this.signScale = coarse || window.matchMedia('(max-width: 640px), (max-height: 480px)').matches ? 1.5 : 1;
+    this.signScale = coarse || window.matchMedia('(max-width: 640px), (max-height: 480px)').matches ? 1.725 : 1; // +50%, then +15%
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -211,7 +211,7 @@ export class GameView {
       // Loose items are for sale too: same tag as the displays, just over the item's head.
       const tag = new PriceTag(this.thumbnails, this.signScale);
       tag.draw(f.itemId, false);
-      tag.sprite.position.y = box.setFromObject(item).max.y + 0.4;
+      tag.sprite.position.y = (box.setFromObject(item).max.y + 0.4) * (this.signScale > 1 ? BIG_SIGN_LIFT : 1);
       this.tags.push(tag);
       root.add(tag.sprite);
       this.floorGroup.add(root);
