@@ -12,8 +12,8 @@ const AISLE_WEIGHT = 0.6;
  * 8-way with diagonal cost √2 so routes are near-straight rather than
  * Manhattan staircases). Unreachable or solid tiles get Infinity.
  */
-export function computeExitDistance(grid: Grid): Float64Array {
-  const exits: number[] = [];
+export function computeExitDistance(grid: Grid, alsoTo: readonly number[] = []): Float64Array {
+  const exits: number[] = [...alsoTo];
   for (let i = 0; i < grid.tiles.length; i++) if (grid.tiles[i] === Tile.Exit) exits.push(i);
   return computeDistanceField(grid, exits, SECRET_COST);
 }

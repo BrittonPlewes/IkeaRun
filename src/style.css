@@ -439,3 +439,25 @@ body.is-touch .hud-help, body.is-touch .hud-prompt { display: none; }
   .hud-title .tagline { margin: 10px 0 10px; }
   .title-demo .stage { height: 76px; }
 }
+
+/* Sale day (Black Friday): shouty yellow and red. */
+.hud-clock.urgent { color: #ff4d6d; animation: urgent 0.5s ease-in-out infinite alternate; }
+.hud-clock.safe span { color: #06d6a0; opacity: 1; }
+@keyframes urgent { from { transform: scale(1); } to { transform: scale(1.08); } }
+.hud-list-row .check.off {
+  width: auto; height: auto; padding: 1px 5px; border: none; border-radius: 5px;
+  background: #d62246; color: #ffe600; font-size: 11px; font-weight: 900;
+}
+.hud-list-row.done.flash .check.off { background: #d62246; }
+.hud-list-row .price .was { display: block; font-size: 11px; font-weight: 700; color: rgba(43, 45, 66, 0.5); }
+.hud-list-empty { font-size: 13px; font-weight: 700; opacity: 0.55; padding: 4px 0; }
+.hud-intro-card.sale { background: #ffe600; border: 6px solid #111; }
+.hud-intro-card.sale .burst {
+  display: inline-block; margin: 10px 0 4px; padding: 6px 22px; background: #d62246; color: #ffe600;
+  font: 900 44px Impact, 'Arial Black', system-ui, sans-serif; letter-spacing: 0.02em;
+  transform: rotate(-4deg); box-shadow: 5px 5px 0 #111; animation: bob 1.2s ease-in-out infinite;
+}
+.hud-intro-card.sale .rules { color: #111; }
+.hud-intro-card.sale .title { color: #d62246; text-transform: uppercase; }
+.hud-results-card.sale { border: 6px solid #111; }
+.hud-results-card.sale .time { color: #d62246; }

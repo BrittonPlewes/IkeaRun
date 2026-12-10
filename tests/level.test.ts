@@ -80,6 +80,8 @@ describe('shipped stores', () => {
     const spawn = level.playerSpawn;
     expect(Math.min(...level.entrances.map((e) => Math.hypot(e.col + 0.5 - spawn.x, e.row + 0.5 - spawn.y)))).toBeLessThan(3);
     const exits = data.tiles.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === 'E' ? [[c, r]] : [])));
+    // Sale day ends at a finish line instead of the checkout doors.
+    if (data.sale) return expect(exits).toHaveLength(0);
     expect(exits).toHaveLength(2);
     expect(Math.abs(exits[0][0] - exits[1][0]) + Math.abs(exits[0][1] - exits[1][1])).toBe(1);
   });

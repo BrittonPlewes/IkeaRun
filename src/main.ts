@@ -7,6 +7,7 @@ import { LevelError, parseLevel, type ParsedLevel } from './level/loader';
 import store01 from './level/levels/store-01.json';
 import store02 from './level/levels/store-02.json';
 import store03 from './level/levels/store-03.json';
+import store04 from './level/levels/store-04.json';
 import { CATALOG } from './level/catalog';
 import { renderItemThumbnails } from './render/thumbnails';
 import { GameView } from './render/view';
@@ -17,11 +18,11 @@ import { SIM_DT, createWorld, startRun, stepWorld, type World } from './sim/worl
 import { Minimap } from './ui/minimap';
 import { Hud, type RunRecord } from './ui/hud';
 import { TitleScreen } from './ui/title';
-import { loadBest, recordRun } from './ui/records';
+import { loadBest, loadBestSaved, recordRun, recordSaved } from './ui/records';
 
 /** Number keys pick a store; the choice lives in the URL so a reload keeps it. */
-const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02, 'store-03': store03 };
-const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02', Digit3: 'store-03' };
+const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02, 'store-03': store03, 'store-04': store04 };
+const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02', Digit3: 'store-03', Digit4: 'store-04' };
 const requested = new URLSearchParams(location.search).get('level') ?? 'store-01';
 const levelId = requested in LEVELS ? requested : 'store-01';
 /** The store this one's exit leads to, if any. */
@@ -50,6 +51,7 @@ const newWorld = (level: ParsedLevel): World =>
     exitFlow: level.exitFlow,
     budget: level.budget,
     cartReserve: level.cartReserve,
+    sale: level.sale,
   });
 
 try {
@@ -91,7 +93,7 @@ try {
     world = newWorld(level);
     view.resetRun(world);
     hud.reset(world);
-    hud.showIntro(world, loadBest(levelId));
+    hud.showIntro(world, level.sale ? loadBestSaved(levelId) : loadBest(levelId));
     keyboard.clearPresses();
     touch?.clearPresses();
     mode = 'intro';
@@ -158,6 +160,9 @@ try {
       case 'needsCart':
         sfx.extra();
         break;
+      case 'saleOver':
+        if (!e.madeIt) sfx.caught();
+        break;
     }
   };
 
@@ -214,6 +219,7 @@ try {
         let record: RunRecord | undefined;
         for (const e of world.events) {
           if (e.type === 'runFinished') record = recordRun(levelId, e.total);
+          if (e.type === 'saleOver' && e.madeIt) record = recordSaved(levelId, e.saved);
           if (e.type === 'bump' && e.strength >= HITSTOP.minStrength) {
             hitstop = Math.min(HITSTOP.max, HITSTOP.base + e.strength * HITSTOP.perStrength);
           }

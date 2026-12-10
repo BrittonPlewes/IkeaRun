@@ -1,6 +1,7 @@
 import { CART_TUNING, type Cart } from './cart';
 import type { NpcGroup } from './entities';
 import { blocksShopper, zoneAt, type Grid } from './grid';
+import { SALE_TUNING } from './sale';
 import type { World } from './world';
 
 /**
@@ -160,7 +161,10 @@ export function updateNpcCarts(world: World, dt: number): void {
     if (g.cart >= 0) {
       const n = world.npcs[world.carts[g.cart].pusher];
       const moved = Math.hypot(n.pos.x - n.prevPos.x, n.pos.y - n.prevPos.y) / dt;
-      const trying = g.state === 'walk' && g.swarm === 0 && n.pause === 0 && n.stumble === 0;
+      // Standing where they're headed (the finish, on sale day) isn't being stuck.
+      const i = Math.floor(n.pos.y) * world.grid.width + Math.floor(n.pos.x);
+      const arrived = world.exitFlow[i * 2] === 0 && world.exitFlow[i * 2 + 1] === 0;
+      const trying = g.state === 'walk' && g.swarm === 0 && n.pause === 0 && n.stumble === 0 && !arrived;
       g.stuck = trying && moved < t.stuckSpeed ? g.stuck + dt : Math.max(0, g.stuck - dt * 0.5);
       if (g.stuck > t.stuckTime) letGo(world, g);
       return;
@@ -184,10 +188,10 @@ export function updateNpcCarts(world: World, dt: number): void {
       return;
     }
 
-    if (!g.wantsCart || g.cartCooldown > 0 || g.swarm > 0 || g.state !== 'walk' || who < 0) return;
+    if (!g.wantsCart || g.cartCooldown > 0 || g.swarm > 0 || (g.state !== 'walk' && !world.sale) || who < 0) return;
     const n = world.npcs[who];
     let best = -1;
-    let bestD: number = t.fetchRadius;
+    let bestD: number = world.sale ? SALE_TUNING.cartRadius : t.fetchRadius;
     world.carts.forEach((c, k) => {
       const d = Math.hypot(c.pos.x - n.pos.x, c.pos.y - n.pos.y);
       if (d < bestD && mayTake(world, k) && clearLine(world.grid, n.pos.x, n.pos.y, c.pos.x, c.pos.y)) {

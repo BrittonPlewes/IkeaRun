@@ -1,4 +1,4 @@
-import { CATALOG, isBulky, priceOf, totalPrice } from '../level/catalog';
+import { CATALOG, isBulky } from '../level/catalog';
 import {
   CART_TUNING, applyProxies, cartCircles, cartProxies, createCarts, grabOrRelease, handItems, heldCart, integrateCart,
   itemsWithYou, removeFromPlayer, resolveRigVsGrid, rigMass, rigOf, rollParkedCart, steerHeldCart, syncHeldCart,
@@ -8,6 +8,7 @@ import { resolveCircleVsGrid } from './collision';
 import { solveContacts } from './contacts';
 import { blocksShopper, removeExitedNpcs, spawnCrowd, steerCrowd, type NpcGroupDef } from './crowd';
 import { syncPushedCarts, updateNpcCarts } from './npc-carts';
+import { SALE_TUNING, priceIn, shoppersGrab, updateSaleClock, type SaleRules } from './sale';
 import { PLAYER_TUNING, type Npc, type NpcGroup, type Player, type Shelf } from './entities';
 import type { SimEvent } from './events';
 import { Tile, tileAt, zoneAt, type Grid } from './grid';
@@ -41,6 +42,8 @@ export interface WorldInit {
   budget?: number;
   /** Spare carts shoppers leave in each department, so there's always one for you. Default 1. */
   cartReserve?: number;
+  /** Sale day (no list, a countdown, everything discounted). See sale.ts. */
+  sale?: SaleRules;
 }
 
 export interface World {
@@ -50,8 +53,13 @@ export interface World {
   rng: Rng;
   /** 'ready' until the player first moves; the clock (and the crowd) start then. */
   phase: Phase;
-  /** How a finished run ended: through the checkout, or escorted out by staff. */
-  outcome: 'checkout' | 'caught' | undefined;
+  /**
+   * How a finished run ended: through the checkout, or escorted out by staff;
+   * on sale day, past the finish line when time ran out (sale), or not (missed).
+   */
+  outcome: 'checkout' | 'caught' | 'sale' | 'missed' | undefined;
+  /** Sale day rules, if this is one. */
+  sale: SaleRules | undefined;
   startTick: number;
   endTick: number;
   currentZone: string | undefined;
@@ -124,6 +132,7 @@ export function createWorld(init: WorldInit): World {
     rng: createRng(init.seed ?? 1),
     phase: 'ready',
     outcome: undefined,
+    sale: init.sale,
     startTick: 0,
     endTick: 0,
     currentZone: undefined,
@@ -167,7 +176,7 @@ export const penaltySeconds = (world: World): number => world.penalties.reduce((
 export const pendingPenalty = (world: World): number => world.broken.length * PENALTY_TUNING.broken;
 
 /** Kronor spent so far: everything you've bought, wherever it is. */
-export const moneySpent = (world: World): number => totalPrice(world.basket);
+export const moneySpent = (world: World): number => world.basket.reduce((sum, id) => sum + priceIn(world, id), 0);
 
 /** Kronor left to spend. */
 export const moneyLeft = (world: World): number => world.budget - moneySpent(world);
@@ -245,7 +254,11 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   }
   if (world.phase === 'running') {
     updatePickups(world, dt);
-    updateCheckout(world);
+    if (!world.sale) updateCheckout(world);
+  }
+  if (world.sale) {
+    shoppersGrab(world, dt);
+    updateSaleClock(world);
   }
   if (world.phase === 'running' && staffCaughtPlayer(world)) {
     world.phase = 'finished';
@@ -375,8 +388,24 @@ function updatePickups(world: World, dt: number): void {
   for (const [s, [x, y]] of touchedShelves) {
     const touched = world.touchingShelves.get(s) ?? 0;
     const shelf = world.shelves[s];
+    // Sale day: hold it against the display a moment to put it back (brushing past in the crush doesn't).
+    if (world.sale && touched >= 0) {
+      const back = returnableExtra(world, shelf);
+      if (back !== undefined) {
+        const held = touched + dt;
+        if (held < SALE_TUNING.returnHold - 1e-9) {
+          now.set(s, held);
+          continue;
+        }
+        removeFromPlayer(world, back);
+        shelf.stock.push(back);
+        world.events.push({ type: 'itemReturned', itemId: back, shelf: s, x, y });
+        now.set(s, -1);
+        continue;
+      }
+    }
     // A fresh touch on a display that sells an extra you're carrying puts it back.
-    if (touched === 0) {
+    if (touched === 0 && !world.sale) {
       const back = returnableExtra(world, shelf);
       if (back !== undefined) {
         removeFromPlayer(world, back);
@@ -429,9 +458,10 @@ function touchToTake(
     return -1;
   }
   const t = touched + dt;
-  const onList = isStillNeeded(world.shoppingList, world.basket, itemId);
+  // Sale day: no list, everything's fair game.
+  const onList = world.sale !== undefined || isStillNeeded(world.shoppingList, world.basket, itemId);
   if (!onList && t < PENALTY_TUNING.extraGrace - 1e-9) return t;
-  const price = priceOf(itemId);
+  const price = priceIn(world, itemId);
   const left = moneyLeft(world);
   if (price > left) {
     // Can't afford it: it stays put until you put an extra back.
@@ -469,7 +499,7 @@ function updateCheckout(world: World): void {
       for (const id of world.broken) world.penalties.push({ reason: 'broken', what: id, seconds: PENALTY_TUNING.broken });
       const seconds = elapsedSeconds(world);
       const penalty = penaltySeconds(world);
-      world.events.push({ type: 'runFinished', seconds, penalty, total: seconds + penalty, spent: totalPrice(withYou), budget: world.budget });
+      world.events.push({ type: 'runFinished', seconds, penalty, total: seconds + penalty, spent: withYou.reduce((sum, id) => sum + priceIn(world, id), 0), budget: world.budget });
     } else {
       const leftInCart = missingItems(world.shoppingList, world.basket).length < missing.length;
       world.events.push({ type: 'checkoutBlocked', missing, leftInCart });

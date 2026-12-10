@@ -5,6 +5,7 @@ import { COLORS, ZONE_COLORS } from '../palette';
 import { BoxBatch } from './batch';
 import { buildDepartmentSigns, buildExitSigns } from './dept-signs';
 import { buildDoors } from './doors';
+import { buildSaleDressing } from './sale';
 import { addDisplayFurniture, addPlainRack, addPlainShelving } from './displays';
 import { addProp } from './props';
 import { buildCarpets } from './carpets';
@@ -113,6 +114,8 @@ export function buildLevel(level: ParsedLevel, nextStore?: string): THREE.Group 
 
   // Open double doors at the exit; closed ones where you came in.
   group.add(buildDoors(level));
+  // Sale day: banners everywhere, and the start and finish lines.
+  if (level.sale) group.add(buildSaleDressing(level));
 
   return group;
 }

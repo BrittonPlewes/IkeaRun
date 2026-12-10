@@ -18,12 +18,30 @@ export interface ZoneDef {
    * n | s | e | w: that way.
    */
   singleAisle?: boolean | 'n' | 's' | 'e' | 'w';
-  /** Pictogram next to the department's name on its signs: sofa, bed, pot, boxes. */
+  /** Pictogram next to the department's name on its signs: sofa, bed, pot, boxes, price tag. */
   icon?: DeptIcon;
+  /** Sale day: the pen everyone starts in, behind the starting line. */
+  start?: boolean;
+  /** Sale day: past the finish line. Be in here when the clock runs out. */
+  finish?: boolean;
 }
 
-export type DeptIcon = 'living' | 'bedroom' | 'kitchen' | 'warehouse';
-export const DEPT_ICONS: readonly DeptIcon[] = ['living', 'bedroom', 'kitchen', 'warehouse'];
+export type DeptIcon = 'living' | 'bedroom' | 'kitchen' | 'warehouse' | 'sale';
+export const DEPT_ICONS: readonly DeptIcon[] = ['living', 'bedroom', 'kitchen', 'warehouse', 'sale'];
+
+/**
+ * Sale day (Black Friday): no shopping list, a clock counting down, everything
+ * discounted. Start zones hold everyone behind the starting line until "go";
+ * finish zones are past the finish line. The score is how much you saved.
+ */
+export interface SaleDef {
+  /** Seconds on the clock. */
+  timeLimit: number;
+  /** Percent off for particular items (1-99). The rest get 50-90%, fixed per store and item. */
+  discounts?: Record<string, number>;
+  /** Dollars saved for one, two and three stars. Default: from the best haul the budget allows. */
+  stars?: [number, number, number];
+}
 
 export type LevelObject =
   /**
@@ -57,14 +75,16 @@ export interface LevelData {
   zoneDefs: Record<string, ZoneDef>;
   objects: LevelObject[];
   shoppingList: string[];
-  /** Seconds. */
-  parTime: number;
+  /** Seconds. Required, except on sale day (which has a time limit instead). */
+  parTime?: number;
   /** Dollars to spend. Default: twice the list's total (see suggestedBudget). Must cover the list. */
   budget?: number;
   /** Id of the store the exit leads to (signposted over the exit; offered after checkout). */
   next?: string;
   /** Spare carts shoppers must leave in each department (zone), so the player can always get one. Default 1. */
   cartReserve?: number;
+  /** Makes this a sale day. shoppingList must then be empty and budget set. */
+  sale?: SaleDef;
 }
 
 /**

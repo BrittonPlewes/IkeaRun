@@ -4,9 +4,10 @@ import { CART_TUNING, type CartDef } from '../sim/cart';
 import type { FloorItemDef } from '../sim/floor-items';
 import type { Shelf } from '../sim/entities';
 import { computeExitDistance, computeExitFlow } from '../sim/navigation';
-import { createGrid, Dir, Tile, isSolid, tileAt, type DirKind, type Grid, type TileKind } from '../sim/grid';
+import { SALE_STEPS, salePrice, type SaleRules } from '../sim/sale';
+import { createGrid, Dir, Tile, isSolid, tileAt, zoneAt, type DirKind, type Grid, type TileKind } from '../sim/grid';
 import { vec, type Vec2 } from '../sim/vec';
-import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isBulky, isKnownItem, suggestedBudget, totalPrice, type DisplayStyle } from './catalog';
+import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isBulky, isKnownItem, priceOf, suggestedBudget, totalPrice, type DisplayStyle } from './catalog';
 import { DISGUISE_LOOKS, FACINGS, PROP_KINDS, PROP_RULES, type DisguiseLook, type Facing, type PropKind } from './props';
 import { DEPT_ICONS, OBJECT_TYPES, PALETTES, TILE_LEGEND, type LevelData } from './schema';
 
@@ -53,6 +54,8 @@ export interface ParsedLevel {
   budget: number;
   /** Spare carts shoppers leave in each department. */
   cartReserve: number;
+  /** Sale day rules (with every stocked item's discount filled in), if it is one. */
+  sale?: SaleRules;
 }
 
 export class LevelError extends Error {
@@ -102,6 +105,8 @@ export function parseLevel(raw: unknown): ParsedLevel {
     }
     if (def.shelving !== undefined && def.shelving !== 'shelf' && def.shelving !== 'rack') problems.push(`zone "${key}" has unknown shelving "${def.shelving}" (shelf, rack)`);
     if (def.icon !== undefined && !DEPT_ICONS.includes(def.icon)) problems.push(`zone "${key}" has unknown icon "${def.icon}" (${DEPT_ICONS.join(', ')})`);
+    for (const flag of ['start', 'finish'] as const) if (def[flag] !== undefined && typeof def[flag] !== 'boolean') problems.push(`zone "${key}" ${flag} must be true or false`);
+    if (def.start && def.finish) problems.push(`zone "${key}" can't be both the start and the finish`);
     if (def.disguise !== undefined && !DISGUISE_LOOKS.includes(def.disguise)) problems.push(`zone "${key}" has unknown disguise "${def.disguise}" (${DISGUISE_LOOKS.join(', ')})`);
   }
 
@@ -145,7 +150,8 @@ export function parseLevel(raw: unknown): ParsedLevel {
   }
 
   if (spawns.length !== 1) problems.push(`expected exactly one player spawn "P", found ${spawns.length}`);
-  if (exits === 0) problems.push('expected at least one exit "E"');
+  if (exits === 0 && !data.sale) problems.push('expected at least one exit "E"');
+  if (!data.sale && !(typeof data.parTime === 'number' && data.parTime > 0)) problems.push('"parTime" must be a number of seconds');
 
   (data.objects ?? []).forEach((o, i) => {
     if (!OBJECT_TYPES.includes(o.type)) problems.push(`object ${i} has unknown type "${o.type}"`);
@@ -164,9 +170,12 @@ export function parseLevel(raw: unknown): ParsedLevel {
   const shelves = parseShelves(data, grid, problems);
   const floorItems = parseFloorItems(data, grid, spawns[0], problems);
   const carts = parseCarts(data, grid, problems);
-  checkPlayable(data, grid, spawns[0], shelves, floorItems, problems);
+  const finishTiles = tilesOfZones(data, grid, 'finish');
+  checkPlayable(data, grid, spawns[0], shelves, floorItems, problems, finishTiles);
   checkCartable(data, grid, shelves, carts, problems);
-  const exitDistance = computeExitDistance(grid);
+  const sale = data.sale ? parseSale(data, grid, spawns[0], shelves, floorItems, carts, finishTiles, problems) : undefined;
+  // Shoppers head for the exit; on sale day, for the finish line.
+  const exitDistance = computeExitDistance(grid, finishTiles);
   const npcGroups = parseNpcGroups(data, grid, exitDistance, problems);
   const props = parseProps(data, grid, shelves, problems);
   const disguises = parseDisguises(data, grid, problems);
@@ -175,7 +184,80 @@ export function parseLevel(raw: unknown): ParsedLevel {
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
   const budget = data.budget ?? suggestedBudget(data.shoppingList);
   const cartReserve = data.cartReserve ?? 1;
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, exitFlow: computeExitFlow(grid, exitDistance), entrances };
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, sale, exitFlow: computeExitFlow(grid, exitDistance), entrances };
+}
+
+/** Open tiles in zones flagged `flag`. */
+function tilesOfZones(data: LevelData, grid: Grid, flag: 'start' | 'finish'): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < grid.tiles.length; i++) {
+    const zone = data.zoneDefs[grid.zoneIds[grid.zones[i]]];
+    if (zone?.[flag] && !isSolid(grid, i % grid.width, Math.floor(i / grid.width))) out.push(i);
+  }
+  return out;
+}
+
+/** Same every time for a given store and item: a cheap string hash. */
+function hashOf(text: string): number {
+  let h = 2166136261;
+  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0)!, 16777619);
+  return h >>> 0;
+}
+
+/**
+ * Sale day: everyone starts in the pen behind the starting line (carts are out
+ * on the floor, first come first served), there's a finish line to get past,
+ * no list, and a budget. Fills in every stocked item's discount.
+ */
+function parseSale(
+  data: LevelData, grid: Grid, spawn: Vec2, shelves: StockedDisplay[], floorItems: FloorItemDef[], carts: CartDef[], finishTiles: number[], problems: string[],
+): SaleRules {
+  const def = data.sale!;
+  if (!(typeof def.timeLimit === 'number' && def.timeLimit >= 10 && def.timeLimit <= 900)) problems.push('sale timeLimit must be 10 to 900 seconds');
+  if (isStringArray(data.shoppingList) && data.shoppingList.length > 0) problems.push('a sale has no shopping list: "shoppingList" must be empty');
+  if (!(typeof data.budget === 'number' && data.budget > 0)) problems.push('a sale needs a "budget"');
+  if (finishTiles.length === 0) problems.push('a sale needs a zone with "finish": true (past the finish line)');
+  const startZones = Object.entries(data.zoneDefs).filter(([, z]) => z.start).map(([k]) => k);
+  if (startZones.length === 0) problems.push('a sale needs a zone with "start": true (the pen behind the starting line)');
+  const inStart = (x: number, y: number) => startZones.includes(zoneAt(grid, Math.floor(x), Math.floor(y)) ?? '');
+  if (!inStart(spawn.x, spawn.y)) problems.push('the player spawn "P" must be behind the starting line (in a start zone)');
+  data.objects.forEach((o, i) => {
+    if (o.type === 'npcGroup' && !inStart(o.x, o.y)) problems.push(`npcGroup object ${i} at (${o.x}, ${o.y}) must start behind the starting line`);
+  });
+  carts.forEach((c) => inStart(c.pos.x, c.pos.y) && problems.push(`cart at (${Math.floor(c.pos.x)}, ${Math.floor(c.pos.y)}) must be past the starting line (first come, first served)`));
+
+  const stocked = [...new Set([...shelves.flatMap((s) => s.stock), ...floorItems.map((f) => f.itemId)])];
+  const discounts: Record<string, number> = {};
+  for (const id of stocked) discounts[id] = SALE_STEPS[hashOf(`${data.id}:${id}`) % SALE_STEPS.length];
+  for (const [id, off] of Object.entries(def.discounts ?? {})) {
+    if (!isKnownItem(id)) problems.push(`sale discount for unknown item "${id}"`);
+    else if (!(Number.isInteger(off) && off >= 1 && off <= 99)) problems.push(`sale discount for ${id} must be a whole percentage, 1 to 99`);
+    else discounts[id] = off;
+  }
+
+  let stars = def.stars;
+  if (stars !== undefined) {
+    if (!(Array.isArray(stars) && stars.length === 3 && stars.every((s, k) => typeof s === 'number' && s > 0 && (k === 0 || s > stars![k - 1])))) {
+      problems.push('sale stars must be three increasing dollar amounts');
+    }
+  } else {
+    // From the best haul the budget allows (roughly: biggest saving per dollar first).
+    const budget = typeof data.budget === 'number' ? data.budget : 0;
+    const byValue = stocked
+      .map((id) => ({ cost: salePrice(priceOf(id), discounts[id]), saved: priceOf(id) - salePrice(priceOf(id), discounts[id]) }))
+      .sort((a, b) => b.saved / b.cost - a.saved / a.cost);
+    let left = budget;
+    let best = 0;
+    for (const { cost, saved } of byValue) {
+      if (cost > left) continue;
+      left -= cost;
+      best += saved;
+    }
+    const tidy = (f: number) => Math.max(10, Math.round((best * f) / 10) * 10);
+    stars = [tidy(0.3), tidy(0.55), tidy(0.8)];
+  }
+  const finishZones = Object.entries(data.zoneDefs).filter(([, z]) => z.finish).map(([k]) => k);
+  return { timeLimit: def.timeLimit, discounts, stars: [stars[0], stars[1], stars[2]], finishZones };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {
@@ -394,7 +476,7 @@ function parseShelves(data: LevelData, grid: Grid, problems: string[]): StockedD
   return shelves;
 }
 
-function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[], floorItems: FloorItemDef[], problems: string[]): void {
+function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[], floorItems: FloorItemDef[], problems: string[], finishTiles: number[] = []): void {
   // Secret passages must connect two walkable tiles on opposite sides.
   for (let r = 0; r < grid.height; r++) {
     for (let c = 0; c < grid.width; c++) {
@@ -428,7 +510,8 @@ function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[
 
   let exitReachable = false;
   for (let i = 0; i < grid.tiles.length; i++) if (grid.tiles[i] === Tile.Exit && reachable[i]) exitReachable = true;
-  if (!exitReachable) problems.push('no exit "E" is reachable from the player spawn');
+  if (finishTiles.some((i) => reachable[i])) exitReachable = true;
+  if (!exitReachable) problems.push(data.sale ? 'the finish line can\'t be reached from the player spawn' : 'no exit "E" is reachable from the player spawn');
 
   const available = new Map<string, number>();
   for (const s of shelves) {

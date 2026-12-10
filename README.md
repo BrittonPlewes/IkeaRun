@@ -55,6 +55,11 @@ sound and switch stores. Add `?touch=1` to the URL to try the phone controls on 
 1. **Opening Day**: living room, bedroom and kitchen, with only a few shoppers about, to learn the ropes.
 2. **The Showroom**: a bigger maze with more shortcuts and more people.
 3. **The Warehouse**: flat-packs, carts and racks, and shoppers pushing carts of their own.
+4. **Black Friday**: a sale. No list and a 3:00 countdown. Everything is 50–90% off; grab the
+   best deals your budget allows, then be past the finish line when time runs out (or go home
+   with nothing). The score is how much you saved. Everyone starts behind the starting line and
+   the carts are first come, first served. Shoppers are faster, shove harder and clear the
+   shelves, and nobody calls staff on you.
 
 The game starts in Opening Day. Each store's exit is signposted with the store it leads to, and
 after checkout you can head straight on to it (Enter, or tap), or go again (R / ↻).
@@ -133,7 +138,9 @@ Tile legend:
 
 Object types (displays, props, carts, shopper groups) and zone options are documented in
 `src/level/schema.ts`. A shopper group with `"cart": true` picks up a spare cart from a bay it
-passes; `cartReserve` (default 1) is how many spares shoppers must leave in each department. If anything is wrong, the loader reports every problem it finds.
+passes; `cartReserve` (default 1) is how many spares shoppers must leave in each department.
+A level with a `sale` block is a sale day: zones flagged `start` (the pen behind the starting
+line) and `finish` (past the finish line), no shopping list, a `budget`, and a `timeLimit`. If anything is wrong, the loader reports every problem it finds.
 
 ## Credits
 

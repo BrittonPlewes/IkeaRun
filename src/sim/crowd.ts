@@ -3,6 +3,7 @@ import { KIND_TUNING, NPC_KINDS, NPC_TUNING, type Npc, type NpcGroup, type NpcKi
 import { Tile, blocksShopper, tileAt, type Grid } from './grid';
 import { sampleFlow } from './navigation';
 import { cartPusher, onShopperLeft, steerPushedCart } from './npc-carts';
+import { SALE_TUNING, doneShopping } from './sale';
 import { nextFloat, type Rng } from './rng';
 import { vec, type Vec2 } from './vec';
 import type { World } from './world';
@@ -36,8 +37,10 @@ export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
   defs.forEach((def, g) => {
     const group: NpcGroup = {
       members: [], state: 'walk', target: null, timer: range(world.rng, NPC_TUNING.walkTime), swarm: 0, reentry: 0, scripted: def.speed !== undefined,
-      wantsCart: def.cart === true, cart: -1, fetch: -1, fetchTime: 0, cartCooldown: 0, stuck: 0,
+      wantsCart: def.cart === true, cart: -1, fetch: -1, fetchTime: 0, cartCooldown: 0, stuck: 0, grabs: 0,
     };
+    // Sale day: everyone's in a hurry and leaning in.
+    const rush = world.sale ? SALE_TUNING : undefined;
     world.groups.push(group);
     for (let k = 0; k < def.count; k++) {
       const kind = def.kinds?.[k] ?? pickKind(world.rng, k);
@@ -48,11 +51,11 @@ export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
         prevPos: vec(),
         vel: vec(),
         radius,
-        mass: 0.7 + (radius - 0.22) * 6,
+        mass: (0.7 + (radius - 0.22) * 6) * (rush?.crowdMass ?? 1),
         facing: 0,
         group: g,
         active: true,
-        speed: def.speed ?? range(world.rng, kt.speed),
+        speed: (def.speed ?? range(world.rng, kt.speed)) * (rush?.crowdSpeed ?? 1),
         stumble: 0,
         kind,
         stray: 0,
@@ -61,6 +64,7 @@ export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
         pace: 1,
         strayDir: null,
         look: Math.floor(nextFloat(world.rng) * 1e6),
+        grabWait: 0,
       };
       group.members.push(world.npcs.length);
       world.npcs.push(npc);
@@ -132,7 +136,7 @@ export function steerCrowd(world: World, dt: number): void {
     const waiting = group.fetch >= 0 && !fetching;
     let dx = 0;
     let dy = 0;
-    let accel: number = t.accel;
+    let accel: number = t.accel * (world.sale ? SALE_TUNING.crowdAccel : 1);
     let space: number = t.personalSpace;
 
     if (swarming) {
@@ -150,7 +154,7 @@ export function steerCrowd(world: World, dt: number): void {
       space = t.swarmPersonalSpace;
       npc.stray = 0;
     } else {
-      if (!fixedSpeed) jitterShopper(world, npc, dt, group.state === 'walk' && !waiting);
+      if (!fixedSpeed) jitterShopper(world, npc, dt, (group.state === 'walk' || world.sale !== undefined) && !waiting);
       // Whoever has the cart (or is off to get one) sticks to it.
       if (cart || fetching) {
         npc.stray = 0;
@@ -309,6 +313,10 @@ function updateGroups(world: World, dt: number): void {
       g.swarm = Math.max(0, g.swarm - dt);
       if (Math.hypot(player.x - c.x, player.y - c.y) > t.swarmGiveUpDistance) g.swarm = 0;
     }
+    if (world.sale) {
+      saleGroup(world, g, gi, c, dt);
+      return;
+    }
     g.timer -= dt;
     if (g.timer <= 0) {
       const erratic = !g.scripted && g.cart < 0 && g.fetch < 0;
@@ -329,6 +337,42 @@ function updateGroups(world: World, dt: number): void {
         }
       }
     }
+  });
+}
+
+/**
+ * Sale day: no ambling. Dash from display to display grabbing deals; once the
+ * group has what it came for (or the clock's nearly out), head for the finish.
+ */
+function saleGroup(world: World, g: NpcGroup, gi: number, c: Vec2, dt: number): void {
+  const t = SALE_TUNING;
+  if (doneShopping(world, gi)) {
+    g.state = 'walk';
+    g.target = null;
+    return;
+  }
+  g.timer -= dt;
+  // Got there and it's empty (someone beat them to it): move on.
+  const there = g.target && Math.hypot(g.target.x - c.x, g.target.y - c.y) < 1.2;
+  if (g.timer > 0 && !(there && !stockedNear(world, g.target!.x, g.target!.y))) return;
+  g.target = pickDisplaySpot(world, c.x, c.y, t.dealRadius, true);
+  if (g.target) {
+    g.state = 'browse';
+    g.timer = Math.hypot(g.target.x - c.x, g.target.y - c.y) / 1.2 + range(world.rng, t.linger);
+  } else {
+    // Nothing in sight: press on toward the finish for a bit, then look again.
+    g.state = 'walk';
+    g.timer = range(world.rng, [1.5, 3]);
+  }
+}
+
+/** Is there anything left on the displays next to this floor spot? */
+function stockedNear(world: World, x: number, y: number): boolean {
+  const c = Math.floor(x);
+  const r = Math.floor(y);
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+    const s = world.shelfIndex[(r + dy) * world.grid.width + c + dx];
+    return s !== undefined && s >= 0 && world.shelves[s].stock.length > 0;
   });
 }
 
@@ -385,16 +429,16 @@ function jitterShopper(world: World, npc: Npc, dt: number, walking: boolean): vo
   // Pace drifts between ambling and hurrying.
   npc.pace += ((nextFloat(rng) - 0.5) * 2 * NPC_TUNING.paceDrift - (npc.pace - 1) * 0.8) * dt;
   npc.pace = Math.max(1 - kt.paceSwing, Math.min(1 + kt.paceSwing, npc.pace));
-  // Stopping dead in the aisle.
+  // Stopping dead in the aisle (hardly ever on sale day).
+  const pauseChance = kt.pauseChance * (world.sale ? SALE_TUNING.pauseScale : 1);
   if (npc.pause > 0) npc.pause = Math.max(0, npc.pause - dt);
-  else if (walking && npc.stray === 0 && nextFloat(rng) < kt.pauseChance * dt) npc.pause = range(rng, kt.pauseTime);
+  else if (walking && npc.stray === 0 && nextFloat(rng) < pauseChance * dt) npc.pause = range(rng, kt.pauseTime);
 }
 
 const spots: { x: number; y: number }[] = [];
-/** A random floor spot beside a display, within reach and in plain sight of (x, y); null if none. */
-function pickDisplaySpot(world: World, x: number, y: number): { x: number; y: number } | null {
+/** A random floor spot beside a display (with stock left, if `stocked`), within R and in plain sight of (x, y); null if none. */
+function pickDisplaySpot(world: World, x: number, y: number, R: number = NPC_TUNING.detourRadius, stocked = false): { x: number; y: number } | null {
   const grid = world.grid;
-  const R = NPC_TUNING.detourRadius;
   spots.length = 0;
   for (let r = Math.floor(y - R); r <= Math.floor(y + R); r++) {
     for (let c = Math.floor(x - R); c <= Math.floor(x + R); c++) {
@@ -404,6 +448,7 @@ function pickDisplaySpot(world: World, x: number, y: number): { x: number; y: nu
       const d = Math.hypot(sx - x, sy - y);
       if (d > R || d < 1) continue;
       if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => tileAt(grid, c + dx, r + dy) === Tile.Shelf)) continue;
+      if (stocked && !stockedNear(world, sx, sy)) continue;
       if (!clearLine(grid, x, y, sx, sy)) continue;
       spots.push({ x: sx, y: sy });
     }

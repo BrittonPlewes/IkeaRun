@@ -63,6 +63,8 @@ export interface Npc extends Body {
   strayDir: number | null;
   /** Appearance seed for the renderer. */
   look: number;
+  /** Sale day: seconds before they grab something else. */
+  grabWait: number;
 }
 
 export type NpcKind = 'child' | 'adult' | 'elder';
@@ -93,6 +95,8 @@ export interface NpcGroup {
   cartCooldown: number;
   /** Seconds the cart has been wedged (barely moving while they try to walk). */
   stuck: number;
+  /** Sale day: how many things they've grabbed between them. */
+  grabs: number;
 }
 
 /** Per-age behaviour. Children: small, fast, erratic, easily distracted. Elders: slow and steady. */

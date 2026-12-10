@@ -9,9 +9,14 @@ import { STAFF_TUNING } from '../sim/staff';
 import { extraItems, missingItems } from '../sim/shopping';
 import { grabbableCart, heldCart, itemsWithYou } from '../sim/cart';
 import { elapsedSeconds, moneyLeft, pendingPenalty, type World } from '../sim/world';
+import { pastFinish, priceIn, savedOn, starsForSaving, timeLeft } from '../sim/sale';
 
 /** Bumps before the banner warns that someone's about to complain. */
 const PATIENCE_WARNING = 3;
+/** Sale day: the banner calls out the time at these many seconds left. */
+const SALE_WARNINGS = [60, 30, 10] as const;
+/** Sale day: haul rows shown in the corner (newest first). */
+const HAUL_ROWS = 8;
 
 /** What the results card needs to know about personal bests. */
 export interface RunRecord {
@@ -45,6 +50,9 @@ export class Hud {
   private timers: number[] = [];
   /** An item that just landed in the basket: its list row bounces when drawn. */
   private flash: string | undefined;
+  /** Sale day: the last time warning shown (seconds left), and the whole seconds last ticked. */
+  private warned = Infinity;
+  private ticked = Infinity;
 
   /** icons: item id → image URL (rendered thumbnails). */
   /** Playing on a touch screen: hints mention taps and buttons instead of keys. */
@@ -74,7 +82,7 @@ export class Hud {
     this.alert = el('div', 'hud-alert', '');
     this.danger = el('div', 'hud-danger', '');
     this.prompt = el('div', 'hud-prompt', '');
-    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1 2 3 store');
+    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1–4 store');
     root.append(this.danger, name, this.clock, this.patience, this.wallet, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
     for (const o of level.objects) {
       if (o.type !== 'shelf' || !o.label) continue;
@@ -99,6 +107,8 @@ export class Hud {
     this.shownPrompt = '';
     this.prompt.classList.remove('show');
     this.flash = undefined;
+    this.warned = this.ticked = Infinity;
+    this.patience.style.display = world.sale ? 'none' : '';
     this.update(world);
   }
 
@@ -106,6 +116,10 @@ export class Hud {
   showIntro(world: World, best: number | undefined): void {
     this.intro.innerHTML = '';
     this.intro.className = 'hud-intro';
+    if (world.sale) {
+      this.showSaleIntro(world, best);
+      return;
+    }
     const card = el('div', 'hud-intro-card', '');
     card.append(el('div', 'store', this.level.name), el('div', 'title', 'Your shopping list'));
     const items = el('div', 'items', '');
@@ -127,8 +141,28 @@ export class Hud {
     card.append(
       items,
       ...rules.map((r) => el('div', 'rules', r)),
-      el('div', 'meta', `par ${formatTime(this.level.parTime, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
+      el('div', 'meta', `par ${formatTime(this.level.parTime ?? 0, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
       el('div', 'hint', this.touch ? 'Tap anywhere to start' : 'Press Space or start moving'),
+    );
+    this.intro.append(card);
+    this.intro.style.display = '';
+  }
+
+  /** Sale day: no list. The deal, the clock, the rules. */
+  private showSaleIntro(world: World, best: number | undefined): void {
+    const sale = world.sale!;
+    const card = el('div', 'hud-intro-card sale', '');
+    const offs = Object.values(sale.discounts);
+    const lo = Math.min(...offs);
+    const hi = Math.max(...offs);
+    card.append(
+      el('div', 'store', this.level.name),
+      el('div', 'burst', `${lo}–${hi}% OFF`),
+      el('div', 'title', 'Everything must go!'),
+      el('div', 'rules', `No list today. Grab the best deals you can with your ${formatPrice(world.budget)}, then be past the finish line at the far end when the clock runs out. Miss it and you go home with nothing.`),
+      el('div', 'rules', `You have ${formatTime(sale.timeLimit, false)}. Carts are first come, first served, and the flat-packs need one. Nobody's complaining about shoving today.`),
+      el('div', 'meta', `★ save ${formatPrice(sale.stars[0])} · ★★ ${formatPrice(sale.stars[1])} · ★★★ ${formatPrice(sale.stars[2])}${best !== undefined ? ` · your best ${formatPrice(best)} saved` : ''}`),
+      el('div', 'hint', this.touch ? 'Tap anywhere to line up' : 'Press Space or start moving to line up'),
     );
     this.intro.append(card);
     this.intro.style.display = '';
@@ -157,10 +191,14 @@ export class Hud {
   }
 
   update(world: World): void {
-    // Extras aren't charged until checkout, but show what they'll cost.
-    const pending = world.phase === 'running' ? pendingPenalty(world) : 0;
-    const penaltyTag = pending > 0 ? `<em>+${pending} s</em>` : '';
-    this.clock.innerHTML = `${formatTime(elapsedSeconds(world))}${penaltyTag}<span>par ${formatTime(this.level.parTime, false)}</span>`;
+    if (world.sale) {
+      this.updateSaleClock(world);
+    } else {
+      // Extras aren't charged until checkout, but show what they'll cost.
+      const pending = world.phase === 'running' ? pendingPenalty(world) : 0;
+      const penaltyTag = pending > 0 ? `<em>+${pending} s</em>` : '';
+      this.clock.innerHTML = `${formatTime(elapsedSeconds(world))}${penaltyTag}<span>par ${formatTime(this.level.parTime ?? 0, false)}</span>`;
+    }
     if (world.basket.length !== this.shownBasketSize) {
       this.shownBasketSize = world.basket.length;
       this.renderList(world);
@@ -188,6 +226,28 @@ export class Hud {
     }
   }
 
+  /** Sale day: time left, going red near the end, with warnings (and a tick for the last ten seconds). */
+  private updateSaleClock(world: World): void {
+    const left = timeLeft(world);
+    const past = pastFinish(world);
+    this.clock.innerHTML = `${formatTime(left)}<span>${past ? 'past the finish ✓' : 'left · get past the finish!'}</span>`;
+    this.clock.classList.toggle('urgent', world.phase === 'running' && left <= 30);
+    this.clock.classList.toggle('safe', past);
+    if (world.phase !== 'running') return;
+    for (const w of SALE_WARNINGS) {
+      if (left <= w && this.warned > w) {
+        this.warned = w;
+        this.showAlert(past ? `${w} seconds left! You're past the finish line.` : `${w} seconds left! Get past the finish line!`, past ? 'calm' : w <= 10 ? 'bad' : 'warn');
+        pop(this.clock);
+      }
+    }
+    const whole = Math.ceil(left);
+    if (whole <= 10 && whole < this.ticked) {
+      this.ticked = whole;
+      if (whole > 0) this.sfx?.count(whole <= 3 ? whole : 1);
+    }
+  }
+
   /** What it is; for flat-packs, where to find them too. */
   private subtitle(id: string): string {
     const kind = CATALOG[id]?.kind ?? '';
@@ -203,7 +263,7 @@ export class Hud {
     // Tight: less than the cheapest thing you still need would leave you, or under 10% of the budget.
     const needed = totalPrice(missingItems(world.shoppingList, world.basket));
     this.wallet.classList.toggle('tight', left - needed < world.budget * 0.05);
-    this.wallet.append(el('span', 'label', 'Budget'), el('span', 'left', formatPrice(left)), el('span', 'of', `of ${formatPrice(world.budget)}`));
+    this.wallet.append(el('span', 'label', world.sale ? 'Left to spend' : 'Budget'), el('span', 'left', formatPrice(left)), el('span', 'of', `of ${formatPrice(world.budget)}`));
   }
 
   /** Pips that fill red with each strike; a complaint once they're full. */
@@ -242,16 +302,24 @@ export class Hud {
         }
         this.zone.style.visibility = 'visible';
         pop(this.zone);
+        if (world.sale && world.phase === 'running' && world.sale.finishZones.includes(e.zoneId)) {
+          this.showAlert(`Past the finish line! Stay here, or dash back for more (${formatTime(timeLeft(world), false)} left).`, 'calm');
+        }
         break;
       case 'itemPicked':
         this.flash = e.itemId;
+        if (world.sale) {
+          const off = world.sale.discounts[e.itemId] ?? 0;
+          this.showToast(`${e.itemId}: ${off}% off! Saved ${formatPrice(savedOn(world, [e.itemId]))}`, 'good');
+          break;
+        }
         this.showToast(
           e.onList ? `Got ${e.itemId}!` : `Oops, ${e.itemId} isn't on your list (−${formatPrice(priceOf(e.itemId))})`,
           e.onList ? 'good' : 'bad',
         );
         break;
       case 'itemReturned':
-        this.showToast(`Put ${e.itemId} back: ${formatPrice(priceOf(e.itemId))} refunded`, 'good');
+        this.showToast(`Put ${e.itemId} back: ${formatPrice(priceIn(world, e.itemId))} refunded`, 'good');
         break;
       case 'overBudget':
         this.showToast(
@@ -275,6 +343,10 @@ export class Hud {
         break;
       case 'runFinished':
         this.showResults(world, e.seconds, e.total, e.spent, record);
+        break;
+      case 'saleOver':
+        if (e.madeIt) this.showSaleResults(world, e.items, e.spent, e.saved, record);
+        else this.showMissed(world);
         break;
       case 'strike':
         // What they say hovers over them (see the view); here, the patience meter reacts.
@@ -300,6 +372,10 @@ export class Hud {
   }
 
   private renderList(world: World): void {
+    if (world.sale) {
+      this.renderHaul(world);
+      return;
+    }
     const missing = missingItems(world.shoppingList, world.basket);
     const stillNeeded = new Map<string, number>();
     for (const id of missing) stillNeeded.set(id, (stillNeeded.get(id) ?? 0) + 1);
@@ -328,8 +404,23 @@ export class Hud {
     }
   }
 
-  /** check · picture · name (what it is underneath) · price. */
-  private itemRow(id: string, cls: string, mark: string): HTMLDivElement {
+  /** Sale day: what you've grabbed (wherever it is), each with its discount, and the total saved. */
+  private renderHaul(world: World): void {
+    const flash = this.flash;
+    this.flash = undefined;
+    this.list.innerHTML = '';
+    const saved = savedOn(world, world.basket);
+    const title = el('div', 'hud-list-title', world.basket.length ? `Your haul · saved ${formatPrice(saved)}` : 'Your haul');
+    this.list.append(title);
+    if (!world.basket.length) this.list.append(el('div', 'hud-list-empty', 'Nothing yet. Grab some deals!'));
+    // Newest first; only so many fit.
+    const shown = [...world.basket].reverse().slice(0, HAUL_ROWS);
+    for (const id of shown) this.list.append(this.itemRow(id, `got${id === flash ? ' flash' : ''}`, `−${world.sale!.discounts[id] ?? 0}%`, world));
+    if (world.basket.length > shown.length) this.list.append(el('div', 'hud-list-empty', `+ ${world.basket.length - shown.length} more`));
+  }
+
+  /** check · picture · name (what it is underneath) · price (sale day: was, now). */
+  private itemRow(id: string, cls: string, mark: string, world?: World): HTMLDivElement {
     const row = el('div', `hud-list-row ${cls}`, '');
     const icon = el('div', 'icon', '');
     const url = this.icons.get(id);
@@ -337,7 +428,9 @@ export class Hud {
     const text = el('div', 'text', '');
     const sub = el('div', 'sub', this.subtitle(id));
     text.append(el('div', 'name', id), sub);
-    row.append(el('span', 'check', mark), icon, text, el('span', 'price', formatPrice(priceOf(id))));
+    const price = el('span', 'price', formatPrice(world ? priceIn(world, id) : priceOf(id)));
+    if (world?.sale) price.prepend(el('s', 'was', formatPrice(priceOf(id))));
+    row.append(el('span', world?.sale ? 'check off' : 'check', mark), icon, text, price);
     return row;
   }
 
@@ -353,7 +446,7 @@ export class Hud {
    * (ka-ching), then the stars, then the personal best.
    */
   private showResults(world: World, seconds: number, total: number, spent: number, record?: RunRecord): void {
-    const par = this.level.parTime;
+    const par = this.level.parTime ?? 0;
     const diff = total - par;
     const stars = starsFor(total, par);
     this.results.innerHTML = '';
@@ -427,6 +520,91 @@ export class Hud {
       }
       card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
     });
+  }
+
+  /**
+   * Sale day, made it: the receipt prints each deal (was → now), what you spent,
+   * then the big number: what you saved. Then stars and your best.
+   */
+  private showSaleResults(world: World, items: string[], spent: number, saved: number, record?: RunRecord): void {
+    const sale = world.sale!;
+    const stars = starsForSaving(saved, sale.stars);
+    this.results.innerHTML = '';
+    this.toast.classList.remove('show');
+    this.alert.classList.remove('show');
+    const card = el('div', 'hud-results-card sale', '');
+    card.append(el('div', 'title', 'Doors closed!'));
+    const receipt = el('div', 'receipt', '');
+    card.append(receipt);
+    this.results.append(card);
+    this.results.style.display = '';
+
+    // Best deals first.
+    const lines: [string, string, string][] = [...items]
+      .sort((a, b) => savedOn(world, [b]) - savedOn(world, [a]))
+      .map((id) => [`${id} −${sale.discounts[id] ?? 0}%`, formatPrice(priceIn(world, id)), '']);
+    if (!items.length) lines.push(['Nothing at all', formatPrice(0), 'penalty']);
+    lines.push([`${items.length} ${items.length === 1 ? 'item' : 'items'} · spent`, formatPrice(spent), 'subtotal']);
+    lines.push(['At full price', formatPrice(spent + saved), '']);
+
+    const STEP = 180;
+    let t = 350;
+    for (const [label, value, cls] of lines) {
+      this.later(t, () => {
+        const row = el('div', `receipt-row ${cls}`, '');
+        row.append(el('span', '', label), el('span', '', value));
+        receipt.append(row);
+        this.sfx?.beep();
+      });
+      t += STEP;
+    }
+    this.later(t, () => {
+      const row = el('div', 'receipt-row total', '');
+      row.append(el('span', '', 'You saved'), el('span', '', formatPrice(saved)));
+      receipt.append(row);
+      card.querySelector('.title')!.textContent = stars === 3 ? 'Deal hunter!' : saved > 0 ? 'What a haul!' : 'Doors closed!';
+      card.append(el('div', 'time', formatPrice(saved)), el('div', 'par', 'saved'));
+      this.sfx?.chaching();
+    });
+    t += STEP * 1.6;
+
+    const starRow = el('div', 'stars', '');
+    this.later(t, () => card.append(starRow));
+    for (let i = 0; i < 3; i++) {
+      this.later(t + i * 260, () => {
+        const lit = i < stars;
+        starRow.append(el('span', lit ? 'star lit' : 'star', '★'));
+        if (lit) this.sfx?.star(i);
+      });
+    }
+    t += 3 * 260 + 200;
+
+    this.later(t, () => {
+      if (record?.isNew && saved > 0) {
+        card.append(el('div', 'best new', record.previous === undefined ? 'First sale: new best!' : `New best! (was ${formatPrice(record.previous)})`));
+        this.sfx?.fanfare();
+      } else if (record?.previous !== undefined) {
+        card.append(el('div', 'best', `Your best: ${formatPrice(record.previous)} saved`));
+      }
+      card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
+    });
+  }
+
+  /** Sale day, didn't make it past the finish line in time. */
+  private showMissed(world: World): void {
+    this.results.innerHTML = '';
+    this.toast.classList.remove('show');
+    this.alert.classList.remove('show');
+    const card = el('div', 'hud-results-card caught', '');
+    const lost = savedOn(world, world.basket);
+    card.append(
+      el('div', 'stamp', "Time's up"),
+      el('div', 'title', 'The doors closed without you'),
+      el('div', 'par', `You weren't past the finish line when the clock ran out.${lost > 0 ? ` ${formatPrice(lost)} of savings left behind.` : ''}`),
+    );
+    this.results.append(card);
+    this.results.style.display = '';
+    this.later(700, () => card.append(el('div', 'again', `${this.touch ? 'Tap ↻' : 'Press R'} to try again (watch the clock)`)));
   }
 
   private showCaught(seconds: number): void {

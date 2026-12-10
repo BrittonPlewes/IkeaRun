@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { formatPrice, priceOf } from '../../level/catalog';
+import { salePrice } from '../../sim/sale';
 
 /**
  * Small yellow price tags over loose floor items: a picture and a price.
@@ -23,8 +24,37 @@ export const loadImage = (url: string): HTMLImageElement => {
   return img;
 };
 
-/** The catalog price, e.g. "$1,295". */
-export const priceLabel = (itemId: string): string => formatPrice(priceOf(itemId));
+/** The catalog price, e.g. "$1,295" (or the sale price, with `percentOff`). */
+export const priceLabel = (itemId: string, percentOff?: number): string =>
+  formatPrice(percentOff === undefined ? priceOf(itemId) : salePrice(priceOf(itemId), percentOff));
+
+const FONT_LOUD = "Impact, 'Arial Black', 'Segoe UI Black', system-ui, sans-serif";
+
+/** A red starburst sticker with "−70%" on it, centred on (x, y), radius r. Deliberately loud. */
+export function drawSaleBurst(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, percentOff: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.25);
+  const spikes = 14;
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const a = (i / (spikes * 2)) * Math.PI * 2;
+    const rr = i % 2 ? r * 0.78 : r;
+    ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#111111';
+  ctx.fill();
+  ctx.scale(0.88, 0.88);
+  ctx.fillStyle = '#d62246';
+  ctx.fill();
+  ctx.fillStyle = '#ffe600';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = `900 ${r * 0.62}px ${FONT_LOUD}`;
+  ctx.fillText(`−${percentOff}%`, 0, r * 0.04);
+  ctx.restore();
+}
 
 export class PriceTag {
   readonly sprite: THREE.Sprite;
@@ -32,8 +62,8 @@ export class PriceTag {
   private readonly texture: THREE.CanvasTexture;
   private key = '';
 
-  /** scale: bigger tags on small screens. */
-  constructor(private readonly thumbnails: ReadonlyMap<string, string>, scale = 1) {
+  /** scale: bigger tags on small screens. sale: percent off per item, on sale day. */
+  constructor(private readonly thumbnails: ReadonlyMap<string, string>, scale = 1, private readonly sale?: Readonly<Record<string, number>>) {
     this.canvas.width = W;
     this.canvas.height = H;
     this.texture = new THREE.CanvasTexture(this.canvas);
@@ -91,8 +121,10 @@ export class PriceTag {
     } else {
       ctx.fillStyle = soldOut ? '#8d8b94' : '#2b2d42';
       ctx.font = `900 40px ${FONT}`;
-      ctx.fillText(soldOut ? 'Slut' : priceLabel(itemId), (W - 10) / 2, H - 28);
+      ctx.fillText(soldOut ? 'Slut' : priceLabel(itemId, this.sale?.[itemId]), (W - 10) / 2, H - 28);
     }
+    const off = this.sale?.[itemId];
+    if (off !== undefined && !soldOut) drawSaleBurst(ctx, 46, 46, 42, off);
     this.texture.needsUpdate = true;
   }
 

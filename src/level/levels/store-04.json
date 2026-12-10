@@ -1,0 +1,997 @@
+{
+  "id": "store-04",
+  "name": "Store 4: Black Friday",
+  "tiles": [
+    "##########################################################",
+    "#........................................................#",
+    "#........................................................#",
+    "#........................................................#",
+    "#..........========...========...========...=====........#",
+    "#..........========...========...========...=====........#",
+    "#........................................................#",
+    "#........................................................#",
+    "#........................................................#",
+    "#..........========...========...========...=====........#",
+    "#..........========...========...========...=====........#",
+    "#........................................................#",
+    "N.P......................................................#",
+    "N........................................................#",
+    "#..........========...========...========...=====........#",
+    "#..........========...========...========...=====........#",
+    "#........................................................#",
+    "#........................................................#",
+    "#........................................................#",
+    "#..........========...========...========...=====........#",
+    "#..........========...========...========...=====........#",
+    "#........................................................#",
+    "#........................................................#",
+    "#........................................................#",
+    "#........................................................#",
+    "##########################################################"
+  ],
+  "zones": [
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF",
+    "SSSSSSRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRFFFFFFF"
+  ],
+  "zoneDefs": {
+    "S": {
+      "name": "Kön",
+      "palette": "neutral",
+      "singleAisle": "e",
+      "start": true,
+      "icon": "sale"
+    },
+    "R": {
+      "name": "REA!",
+      "palette": "sunny",
+      "shelving": "rack",
+      "singleAisle": "e",
+      "icon": "sale"
+    },
+    "F": {
+      "name": "Mål",
+      "palette": "fresh",
+      "singleAisle": "e",
+      "finish": true,
+      "icon": "sale"
+    }
+  },
+  "objects": [
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 4,
+      "stock": [
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 5,
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 14,
+      "y": 4,
+      "stock": [
+        "PLÖMF",
+        "PLÖMF"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 15,
+      "y": 5,
+      "stock": [
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 4,
+      "stock": [
+        "VÄRPSO",
+        "VÄRPSO"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 5,
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 25,
+      "y": 4,
+      "stock": [
+        "HYLLSKRUV",
+        "HYLLSKRUV",
+        "HYLLSKRUV"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 5,
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 4,
+      "stock": [
+        "BÄDDLOPP",
+        "BÄDDLOPP",
+        "BÄDDLOPP"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 5,
+      "stock": [
+        "FLUMSA",
+        "FLUMSA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 36,
+      "y": 4,
+      "stock": [
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 5,
+      "stock": [
+        "SOFFMULL",
+        "SOFFMULL",
+        "SOFFMULL"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 4,
+      "stock": [
+        "SKÅPDUNK",
+        "SKÅPDUNK",
+        "SKÅPDUNK"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 5,
+      "stock": [
+        "DUNKLA",
+        "DUNKLA",
+        "DUNKLA",
+        "DUNKLA",
+        "DUNKLA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 46,
+      "y": 4,
+      "stock": [
+        "KRÅMPIG",
+        "KRÅMPIG"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 47,
+      "y": 5,
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 9,
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 10,
+      "stock": [
+        "BLOMSTRUT",
+        "BLOMSTRUT"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 14,
+      "y": 9,
+      "stock": [
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 15,
+      "y": 10,
+      "stock": [
+        "PLINKA",
+        "PLINKA",
+        "PLINKA",
+        "PLINKA",
+        "PLINKA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 9,
+      "stock": [
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 10,
+      "stock": [
+        "BORDKLINT",
+        "BORDKLINT",
+        "BORDKLINT"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 25,
+      "y": 9,
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 10,
+      "stock": [
+        "SKIMLA",
+        "SKIMLA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 9,
+      "stock": [
+        "PLÖMF",
+        "PLÖMF"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 10,
+      "stock": [
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 36,
+      "y": 9,
+      "stock": [
+        "STOLPIG",
+        "STOLPIG",
+        "STOLPIG"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 10,
+      "stock": [
+        "HYLLSKRUV",
+        "HYLLSKRUV",
+        "HYLLSKRUV"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 9,
+      "stock": [
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 10,
+      "stock": [
+        "VÄRPSO",
+        "VÄRPSO"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 46,
+      "y": 9,
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 47,
+      "y": 10,
+      "stock": [
+        "BÄDDLOPP",
+        "BÄDDLOPP",
+        "BÄDDLOPP"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 14,
+      "stock": [
+        "FLUMSA",
+        "FLUMSA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 15,
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 14,
+      "y": 14,
+      "stock": [
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 15,
+      "y": 15,
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 14,
+      "stock": [
+        "SOFFMULL",
+        "SOFFMULL",
+        "SOFFMULL"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 15,
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 25,
+      "y": 14,
+      "stock": [
+        "KRÅMPIG",
+        "KRÅMPIG"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 15,
+      "stock": [
+        "DUNKLA",
+        "DUNKLA",
+        "DUNKLA",
+        "DUNKLA",
+        "DUNKLA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 14,
+      "stock": [
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 15,
+      "stock": [
+        "SKÅPDUNK",
+        "SKÅPDUNK",
+        "SKÅPDUNK"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 36,
+      "y": 14,
+      "stock": [
+        "BORDKLINT",
+        "BORDKLINT",
+        "BORDKLINT"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 15,
+      "stock": [
+        "BLOMSTRUT",
+        "BLOMSTRUT"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 14,
+      "stock": [
+        "SKIMLA",
+        "SKIMLA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 15,
+      "stock": [
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA",
+        "SKRÅLLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 46,
+      "y": 14,
+      "stock": [
+        "STOLPIG",
+        "STOLPIG",
+        "STOLPIG"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 47,
+      "y": 15,
+      "stock": [
+        "PLINKA",
+        "PLINKA",
+        "PLINKA",
+        "PLINKA",
+        "PLINKA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 19,
+      "stock": [
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 11,
+      "y": 20,
+      "stock": [
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA",
+        "BLÖRKA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 14,
+      "y": 19,
+      "stock": [
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL",
+        "SNÖRGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 15,
+      "y": 20,
+      "stock": [
+        "PLÖMF",
+        "PLÖMF"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 19,
+      "stock": [
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL",
+        "FNÜGGEL"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 22,
+      "y": 20,
+      "stock": [
+        "VÄRPSO",
+        "VÄRPSO"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 25,
+      "y": 19,
+      "stock": [
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA",
+        "GLUMPA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 26,
+      "y": 20,
+      "stock": [
+        "HYLLSKRUV",
+        "HYLLSKRUV",
+        "HYLLSKRUV"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 19,
+      "stock": [
+        "BÄDDLOPP",
+        "BÄDDLOPP",
+        "BÄDDLOPP"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 33,
+      "y": 20,
+      "stock": [
+        "SOFFMULL",
+        "SOFFMULL",
+        "SOFFMULL"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 36,
+      "y": 19,
+      "stock": [
+        "FLUMSA",
+        "FLUMSA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 37,
+      "y": 20,
+      "stock": [
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL",
+        "TRÖNDEL"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 19,
+      "stock": [
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA",
+        "PIPPLA"
+      ],
+      "display": "bin"
+    },
+    {
+      "type": "shelf",
+      "x": 44,
+      "y": 20,
+      "stock": [
+        "SKÅPDUNK",
+        "SKÅPDUNK",
+        "SKÅPDUNK"
+      ],
+      "display": "rack"
+    },
+    {
+      "type": "shelf",
+      "x": 46,
+      "y": 19,
+      "stock": [
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG",
+        "KNÄBBIG"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 47,
+      "y": 20,
+      "stock": [
+        "KRÅMPIG",
+        "KRÅMPIG"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 2,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 5,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 8,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 11,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 14,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 17,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 20,
+      "facing": "e"
+    },
+    {
+      "type": "cart",
+      "x": 7,
+      "y": 23,
+      "facing": "e"
+    },
+    {
+      "type": "npcGroup",
+      "x": 2,
+      "y": 2,
+      "count": 3,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 4,
+      "y": 4,
+      "count": 2,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 2,
+      "y": 7,
+      "count": 3,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 4,
+      "y": 9,
+      "count": 3,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 1,
+      "y": 12,
+      "count": 2,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 4,
+      "y": 15,
+      "count": 3,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 2,
+      "y": 17,
+      "count": 3,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 4,
+      "y": 20,
+      "count": 2,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 2,
+      "y": 22,
+      "count": 3,
+      "cart": true
+    },
+    {
+      "type": "npcGroup",
+      "x": 4,
+      "y": 23,
+      "count": 2,
+      "cart": true
+    }
+  ],
+  "shoppingList": [],
+  "budget": 3000,
+  "cartReserve": 0,
+  "sale": {
+    "timeLimit": 180
+  }
+}

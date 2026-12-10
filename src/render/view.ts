@@ -164,7 +164,7 @@ export class GameView {
     this.posters.forEach((p) => p.dispose());
     this.itemsGroup = new THREE.Group();
     this.posters = world.shelves.map((s, i) => {
-      const poster = new Poster(this.thumbnails, s.col + 0.5, POSTER_TOP[this.level.shelves[i]?.display ?? 'pedestal'], s.row + 0.5, this.signScale);
+      const poster = new Poster(this.thumbnails, s.col + 0.5, POSTER_TOP[this.level.shelves[i]?.display ?? 'pedestal'], s.row + 0.5, this.signScale, this.level.sale?.discounts);
       applyOcclusionCutaway(poster.root);
       this.itemsGroup.add(poster.root);
       return poster;
@@ -209,7 +209,7 @@ export class GameView {
       root.add(pivot);
       root.position.set(f.pos.x, 0, f.pos.y);
       // Loose items are for sale too: same tag as the displays, just over the item's head.
-      const tag = new PriceTag(this.thumbnails, this.signScale);
+      const tag = new PriceTag(this.thumbnails, this.signScale, this.level.sale?.discounts);
       tag.draw(f.itemId, false);
       tag.sprite.position.y = (box.setFromObject(item).max.y + 0.4) * (this.signScale > 1 ? BIG_SIGN_LIFT : 1);
       this.tags.push(tag);
@@ -348,6 +348,12 @@ export class GameView {
         const into = held && world ? this.cartMeshes[world.carts.indexOf(held)]?.load ?? null : null;
         this.launch(e.itemId, new THREE.Vector3(e.x, e.from === 'floor' ? 0.2 : 0.7, e.y), into);
         this.floatLabel('+1', e.itemId, e.onList ? 'good' : 'bad');
+        break;
+      }
+      case 'shopperGrabbed': {
+        // Snatched off the shelf, into their arms.
+        const n = world?.npcs[e.npc];
+        if (n) this.launch(e.itemId, new THREE.Vector3(e.x, 0.7, e.y), new THREE.Vector3(n.pos.x, 1, n.pos.y));
         break;
       }
       case 'broke':

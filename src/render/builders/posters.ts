@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CATALOG, type DisplayStyle } from '../../level/catalog';
-import { loadImage, priceLabel } from './price-tags';
+import { drawSaleBurst, loadImage, priceLabel } from './price-tags';
 
 /**
  * Product posters hanging on strings over each display: a big picture on
@@ -72,7 +72,15 @@ export class Poster {
    * scale: bigger boards on small screens; they grow upward so they still clear the display,
    * and hang a further 20% higher so the board doesn't hide the goods from the high camera.
    */
-  constructor(private readonly thumbnails: ReadonlyMap<string, string>, x: number, top: number, z: number, scale = 1) {
+  constructor(
+    private readonly thumbnails: ReadonlyMap<string, string>,
+    x: number,
+    top: number,
+    z: number,
+    scale = 1,
+    /** Sale day: percent off per item. */
+    private readonly sale?: Readonly<Record<string, number>>,
+  ) {
     const S = POSTER_SIZE;
     const p = parts();
     this.canvas.width = W;
@@ -184,16 +192,40 @@ export class Poster {
       ctx.fillStyle = soldOut ? '#8d8b94' : '#fffaf2';
       ctx.fillText(label, W - 18 - w / 2, H - 32);
     } else if (!soldOut) {
-      const price = priceLabel(itemId);
+      const off = this.sale?.[itemId];
+      const price = priceLabel(itemId, off);
       ctx.font = `900 34px ${FONT}`;
       const w = ctx.measureText(price).width + 24;
-      ctx.fillStyle = '#ffd166';
+      ctx.fillStyle = off === undefined ? '#ffd166' : '#ffe600';
       ctx.beginPath();
       ctx.roundRect(W - 18 - w, H - 68, w, 46, 23);
       ctx.fill();
-      ctx.fillStyle = '#2b2d42';
+      if (off !== undefined) {
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#d62246';
+        ctx.stroke();
+      }
+      ctx.fillStyle = off === undefined ? '#2b2d42' : '#d62246';
       ctx.fillText(price, W - 18 - w / 2, H - 33);
+      if (off !== undefined) {
+        // What it was, crossed out, over the bubble.
+        const was = priceLabel(itemId);
+        ctx.font = `800 22px ${FONT}`;
+        ctx.fillStyle = ink;
+        const tw = ctx.measureText(was).width;
+        const tx = W - 18 - w / 2;
+        ctx.fillText(was, tx, H - 76);
+        ctx.strokeStyle = '#d62246';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx - tw / 2 - 3, H - 82);
+        ctx.lineTo(tx + tw / 2 + 3, H - 90);
+        ctx.stroke();
+      }
     }
+
+    const off = this.sale?.[itemId];
+    if (off !== undefined && !soldOut) drawSaleBurst(ctx, 62, 112, 56, off);
 
     if (soldOut) {
       // Diagonal "Slut" band.

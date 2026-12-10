@@ -57,6 +57,42 @@ const DRAW: Record<DeptIcon, (ctx: Ctx, under?: string) => void> = {
     for (const [x, y] of [[-0.5, 0.02], [0.5, 0.02], [0, -0.86]] as const) rect(ctx, x - 0.07, y, 0.14, 0.3, 0.02);
     ctx.restore();
   },
+  sale(ctx, under) {
+    // A price tag, tipped over, with its string hole and a % sign.
+    ctx.save();
+    ctx.rotate(-0.6);
+    ctx.beginPath();
+    ctx.moveTo(-0.95, 0);
+    ctx.lineTo(-0.5, -0.55);
+    ctx.lineTo(0.9, -0.55);
+    ctx.quadraticCurveTo(0.98, -0.55, 0.98, -0.45);
+    ctx.lineTo(0.98, 0.45);
+    ctx.quadraticCurveTo(0.98, 0.55, 0.9, 0.55);
+    ctx.lineTo(-0.5, 0.55);
+    ctx.closePath();
+    ctx.fill();
+    if (under) {
+      ctx.fillStyle = under;
+      ctx.strokeStyle = under;
+    } else {
+      ctx.globalCompositeOperation = 'destination-out';
+    }
+    ctx.beginPath();
+    ctx.arc(-0.55, 0, 0.12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 0.1;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0.05, 0.35);
+    ctx.lineTo(0.55, -0.35);
+    ctx.stroke();
+    for (const [x, y] of [[0.08, -0.2], [0.52, 0.2]] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  },
 };
 
 /** Draw `icon` centred on (cx, cy), `size` px across, in `color` (details in `under`, if given). */

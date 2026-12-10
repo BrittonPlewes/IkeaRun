@@ -39,4 +39,8 @@ export type SimEvent =
   /** Touched something too big to carry without a cart. */
   | { type: 'needsCart'; itemId: string }
   /** A cart smashed a floor item. You'll pay for it at checkout. */
-  | { type: 'broke'; itemId: string; x: number; y: number };
+  | { type: 'broke'; itemId: string; x: number; y: number }
+  /** Sale day: a shopper took something off a display (at x, y). */
+  | { type: 'shopperGrabbed'; npc: number; itemId: string; shelf: number; x: number; y: number }
+  /** Sale day: the clock ran out. madeIt: past the finish line; items: what you got (none if you didn't make it). */
+  | { type: 'saleOver'; madeIt: boolean; items: string[]; spent: number; saved: number; budget: number };

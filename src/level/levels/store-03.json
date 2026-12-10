@@ -972,5 +972,6 @@
     "HYLLSKRUV",
     "BÄDDLOPP"
   ],
-  "parTime": 75
+  "parTime": 75,
+  "next": "store-04"
 }
