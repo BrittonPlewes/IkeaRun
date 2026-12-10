@@ -3,7 +3,8 @@ import { DIR_VECTORS, Dir, Tile, flowAt, type DirKind } from '../../sim/grid';
 import type { ParsedLevel } from '../../level/loader';
 import { COLORS, ZONE_COLORS } from '../palette';
 import { BoxBatch } from './batch';
-import { buildDepartmentSigns } from './dept-signs';
+import { buildDepartmentSigns, buildExitSigns } from './dept-signs';
+import { buildDoors } from './doors';
 import { addDisplayFurniture, addPlainRack, addPlainShelving } from './displays';
 import { addProp } from './props';
 import { buildCarpets } from './carpets';
@@ -17,15 +18,18 @@ import { WALL_HEIGHT } from './level-constants';
 export { WALL_HEIGHT };
 
 /** Build static store geometry from the level grid. Uses instancing: one draw call per tile type. */
-export function buildLevel(level: ParsedLevel): THREE.Group {
+/** nextStore: where the exit leads, signposted over it. */
+export function buildLevel(level: ParsedLevel, nextStore?: string): THREE.Group {
   const { grid, data } = level;
   const group = new THREE.Group();
   group.name = 'level';
 
   const cells = { floor: [] as number[], wall: [] as number[], shelf: [] as number[], arrow: [] as number[], exit: [] as number[] };
+  // Entrance doors are solid to the sim, but drawn as a doorway (floor and doors, no wall block).
+  const entrances = new Set(level.entrances.map((e) => e.row * grid.width + e.col));
   for (let i = 0; i < grid.width * grid.height; i++) {
     const t = grid.tiles[i];
-    if (t === Tile.Wall) cells.wall.push(i);
+    if (t === Tile.Wall && !entrances.has(i)) cells.wall.push(i);
     else cells.floor.push(i);
     if (t === Tile.Shelf) cells.shelf.push(i);
     if (t === Tile.Exit) cells.exit.push(i);
@@ -91,6 +95,7 @@ export function buildLevel(level: ParsedLevel): THREE.Group {
   }
   group.add(furniture.build(), propMeshes);
   group.add(buildDepartmentSigns(level));
+  if (nextStore) group.add(buildExitSigns(level, nextStore));
 
   // One-way arrows painted on the floor.
   const arrowMat = new THREE.MeshBasicMaterial({ color: COLORS.arrow, transparent: true, opacity: 0.55, depthWrite: false });
@@ -106,26 +111,10 @@ export function buildLevel(level: ParsedLevel): THREE.Group {
   });
   group.add(arrows);
 
-  // Exit marker: a little arch.
-  for (const i of cells.exit) group.add(buildExitArch(colOf(i), rowOf(i)));
+  // Open double doors at the exit; closed ones where you came in.
+  group.add(buildDoors(level));
 
   return group;
-}
-
-function buildExitArch(col: number, row: number): THREE.Group {
-  const g = new THREE.Group();
-  const mat = lambert(COLORS.exit);
-  const postGeo = new THREE.BoxGeometry(0.15, 1.6, 0.15);
-  const a = new THREE.Mesh(postGeo, mat);
-  const b = new THREE.Mesh(postGeo, mat);
-  a.position.set(0, 0.8, -0.45);
-  b.position.set(0, 0.8, 0.45);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.15, 1.05), mat);
-  top.position.set(0, 1.6, 0);
-  for (const mesh of [a, b, top]) mesh.castShadow = true;
-  g.add(a, b, top);
-  g.position.set(col + 0.5, 0, row + 0.5);
-  return g;
 }
 
 function arrowGeometry(): THREE.BufferGeometry {
@@ -142,8 +131,6 @@ function arrowGeometry(): THREE.BufferGeometry {
   geo.rotateX(-Math.PI / 2); // lie flat; shape +x stays world +x
   return geo;
 }
-
-const lambert = (color: number) => new THREE.MeshLambertMaterial({ color });
 
 function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, count: number, opts: { cast?: boolean; receive?: boolean }): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geo, mat, Math.max(count, 1));

@@ -9,13 +9,14 @@ import { Dir, Tile, isSolid, tileAt } from '../sim/grid';
 import { buildCart, fillCart, type CartMesh } from './builders/cart';
 import { buildDisguise, poseDisguise, type DisguiseParts } from './builders/disguises';
 import { buildItem } from './builders/items';
+import { BUBBLE_TUNING, FLOAT_TUNING, makeFloatLabel, makeSpeechBubble, updateFloatLabel, updateSpeechBubble, type FloatLabel, type FloatTone } from './builders/float-text';
 import { PriceTag } from './builders/price-tags';
 import { POSTER_TOP, Poster } from './builders/posters';
 import { buildNpc } from './builders/npc';
 import { buildLevel } from './builders/level';
 import { displaySlots } from './builders/displays';
 import { buildPlayer } from './builders/player';
-import { buildStaff, setAlert, type StaffMesh } from './builders/staff';
+import { buildStaff, setAlert, setSiren, type StaffMesh } from './builders/staff';
 import { computeSmoothAisle, sampleAisleAngle } from '../sim/aisle';
 import { AisleCamera, shortestAngle } from './camera';
 import { COLORS } from './palette';
@@ -42,6 +43,10 @@ interface Shard {
 const SHARD_LIFE = 1.4;
 
 /** How far ahead (tiles) the camera leads: per tile/s on foot; with a cart, a base plus per tile/s. */
+/** What shoppers say when you knock into them (or their kid). */
+const STRIKE_LINES = ['Ow!', 'Watch it!', 'Rude!', 'Hey, I was looking at that!', 'Excuse me?!', 'Unbelievable.'];
+const SWARM_LINES = ['Hey! Watch the kids!', 'Excuse YOU!', 'Are you okay, sweetie?', 'Some people!'];
+
 const LEAD = { footPerSpeed: 0.4, cartBase: 1.5, cartPerSpeed: 0.45 } as const;
 
 /** Owns the three.js scene. Reads sim state; never writes it. Sim (x, y) maps to world (x, 0, y). */
@@ -55,6 +60,7 @@ export class GameView {
   private shelfItemIds: string[][] = [];
   /** Price tags over loose floor items. */
   private tags: PriceTag[] = [];
+  private readonly signScale: number;
   /** One hanging poster per display, same order as world.shelves. */
   private posters: Poster[] = [];
   private itemsGroup = new THREE.Group();
@@ -76,6 +82,14 @@ export class GameView {
   private cartGroup = new THREE.Group();
   private cartMeshes: (CartMesh & { yaw: number; loaded: string; jolt: number })[] = [];
   private shards: Shard[] = [];
+  /** "+1 NAME" labels rising over the player. */
+  private floats: FloatLabel[] = [];
+  private readonly floatGroup = new THREE.Group();
+  /** What bumped shoppers say, hovering over them: one bubble per shopper. */
+  private bubbles = new Map<number, { sprite: THREE.Sprite; age: number }>();
+  private readonly bubbleGroup = new THREE.Group();
+  /** Top of each shopper's head, measured once. */
+  private npcHeights: number[] = [];
   private readonly shardGroup = new THREE.Group();
   private staffGroup = new THREE.Group();
   private staffMeshes: (StaffMesh & { yaw: number; age: number })[] = [];
@@ -91,9 +105,15 @@ export class GameView {
     container: HTMLElement,
     private readonly level: ParsedLevel,
     private readonly thumbnails: ReadonlyMap<string, string> = new Map(),
+    /** Name of the store the exit leads to, for the sign over it. */
+    nextStore?: string,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Phones have very dense screens and small GPUs: render a little softer there.
+    const coarse = window.matchMedia('(pointer: coarse)').matches;
+    // Item signs are hard to read on a phone: make them half again as big.
+    this.signScale = coarse || window.matchMedia('(max-width: 640px), (max-height: 480px)').matches ? 1.5 : 1;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, coarse ? 1.5 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(this.renderer.domElement);
@@ -103,13 +123,13 @@ export class GameView {
 
     this.sun = new THREE.DirectionalLight(0xffffff, 1.8);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
     const s = this.sun.shadow.camera;
     s.left = -16; s.right = 16; s.top = 16; s.bottom = -16; s.near = 1; s.far = 60;
     this.sun.shadow.bias = -0.0005;
     this.scene.add(this.sun, this.sun.target);
 
-    const store = buildLevel(level);
+    const store = buildLevel(level, nextStore);
     applyOcclusionCutaway(store);
     this.scene.add(store);
     for (const d of level.disguises) {
@@ -124,7 +144,7 @@ export class GameView {
     }
     this.player = buildPlayer();
     this.scene.add(this.player);
-    this.scene.add(this.itemsGroup, this.flightGroup, this.shardGroup);
+    this.scene.add(this.itemsGroup, this.flightGroup, this.shardGroup, this.floatGroup, this.bubbleGroup);
 
     const FACING_DIR = { n: Dir.N, s: Dir.S, e: Dir.E, w: Dir.W } as const;
     const singleAisle = Object.entries(level.data.zoneDefs)
@@ -144,7 +164,7 @@ export class GameView {
     this.posters.forEach((p) => p.dispose());
     this.itemsGroup = new THREE.Group();
     this.posters = world.shelves.map((s, i) => {
-      const poster = new Poster(this.thumbnails, s.col + 0.5, POSTER_TOP[this.level.shelves[i]?.display ?? 'pedestal'], s.row + 0.5);
+      const poster = new Poster(this.thumbnails, s.col + 0.5, POSTER_TOP[this.level.shelves[i]?.display ?? 'pedestal'], s.row + 0.5, this.signScale);
       applyOcclusionCutaway(poster.root);
       this.itemsGroup.add(poster.root);
       return poster;
@@ -174,6 +194,7 @@ export class GameView {
       return m;
     });
     this.npcYaw = world.npcs.map((n) => -n.facing);
+    this.npcHeights = [];
     this.scene.add(this.npcGroup);
 
     this.scene.remove(this.floorGroup);
@@ -188,7 +209,7 @@ export class GameView {
       root.add(pivot);
       root.position.set(f.pos.x, 0, f.pos.y);
       // Loose items are for sale too: same tag as the displays, just over the item's head.
-      const tag = new PriceTag(this.thumbnails);
+      const tag = new PriceTag(this.thumbnails, this.signScale);
       tag.draw(f.itemId, false);
       tag.sprite.position.y = box.setFromObject(item).max.y + 0.4;
       this.tags.push(tag);
@@ -216,6 +237,10 @@ export class GameView {
     this.shards = [];
     this.flights.forEach((f) => this.flightGroup.remove(f.obj));
     this.flights = [];
+    this.floats.forEach((f) => updateFloatLabel(f, Infinity));
+    this.floats = [];
+    this.bubbles.forEach((b) => updateSpeechBubble(b.sprite, Infinity));
+    this.bubbles.clear();
     this.squash = this.squashVel = this.lean = this.shake = 0;
 
     this.cam = new AisleCamera(window.innerWidth / window.innerHeight);
@@ -257,11 +282,15 @@ export class GameView {
       lean.rotation.x = n.stumble > 0 ? Math.sin(n.stumble * 25) * 0.15 : 0;
     });
 
+    this.renderBubbles(world, dt);
     this.renderCarts(world, alpha, dt);
     this.renderShards(dt);
     this.renderStaff(world, alpha, dt, now / 1000);
     this.renderFloorItems(world, now / 1000);
     this.renderFlights(x, z, dt);
+    // Labels ride along over your head as they rise.
+    this.floatGroup.position.set(x, 0, z);
+    this.floats = this.floats.filter((f) => updateFloatLabel(f, dt));
     this.renderDisguises(x, z, dt);
 
     const [leadX, leadZ] = this.leadFor(world);
@@ -318,6 +347,7 @@ export class GameView {
         const held = world ? heldCart(world) : undefined;
         const into = held && world ? this.cartMeshes[world.carts.indexOf(held)]?.load ?? null : null;
         this.launch(e.itemId, new THREE.Vector3(e.x, e.from === 'floor' ? 0.2 : 0.7, e.y), into);
+        this.floatLabel('+1', e.itemId, e.onList ? 'good' : 'bad');
         break;
       }
       case 'broke':
@@ -338,7 +368,18 @@ export class GameView {
       case 'itemReturned': {
         const from = this.player.position.clone().setY(CARRY_HEIGHT);
         this.launch(e.itemId, from, new THREE.Vector3(e.x, 0.7, e.y));
+        this.floatLabel('−1', e.itemId, 'neutral');
         this.kickSquash(1.5);
+        break;
+      }
+      case 'strike':
+        this.say(e.npc, STRIKE_LINES[e.strikes % STRIKE_LINES.length]);
+        break;
+      case 'swarm': {
+        // The grown-up speaks up for the kid.
+        const g = world?.groups[e.group];
+        const speaker = g?.members.find((id) => world?.npcs[id]?.active && world.npcs[id].kind !== 'child') ?? g?.members[0];
+        if (speaker !== undefined) this.say(speaker, SWARM_LINES[(world?.tick ?? 0) % SWARM_LINES.length]);
         break;
       }
       case 'bump':
@@ -446,8 +487,10 @@ export class GameView {
       const chasing = s.state === 'chase';
       m.pose.rotation.z = -Math.min(0.25, speed * 0.05);
       m.pose.position.y = Math.abs(Math.sin(time * (chasing ? 14 : 8) + i)) * 0.06 * Math.min(1, speed / 1.5);
-      setAlert(m, chasing);
-      m.alert.scale.setScalar(0.55 * (chasing ? 1 + Math.sin(time * 12) * 0.12 : 1));
+      // Siren while they can see you; once they lose you it goes dark and a "?" shows they're searching.
+      setSiren(m, chasing, time + i * 0.37);
+      setAlert(m, false);
+      m.alert.visible = !chasing;
     });
   }
 
@@ -540,6 +583,41 @@ export class GameView {
       this.tiltAxis.set(Math.sin(f.knockDir), 0, -Math.cos(f.knockDir));
       pivot.quaternion.setFromAxisAngle(this.tiltAxis, f.wobble * 0.3 * Math.sin(time * 22));
     });
+  }
+
+  /** A shopper's remark, in a bubble over their head (replacing anything they were already saying). */
+  private say(npc: number, text: string): void {
+    const old = this.bubbles.get(npc);
+    if (old) updateSpeechBubble(old.sprite, Infinity);
+    const sprite = makeSpeechBubble(text);
+    this.bubbleGroup.add(sprite);
+    this.bubbles.set(npc, { sprite, age: 0 });
+  }
+
+  /** Bubbles follow their shopper; they go when the shopper leaves or the time's up. */
+  private renderBubbles(world: World, dt: number): void {
+    const box = new THREE.Box3();
+    for (const [i, b] of this.bubbles) {
+      const mesh = this.npcMeshes[i];
+      b.age += dt;
+      if (!mesh || !world.npcs[i]?.active || !updateSpeechBubble(b.sprite, b.age)) {
+        if (b.sprite.parent) updateSpeechBubble(b.sprite, Infinity);
+        this.bubbles.delete(i);
+        continue;
+      }
+      this.npcHeights[i] ??= box.setFromObject(mesh).max.y;
+      b.sprite.position.set(mesh.position.x, this.npcHeights[i] + BUBBLE_TUNING.gap, mesh.position.z);
+    }
+  }
+
+  /** Pop a label up over the player; several in quick succession stack rather than overlap. */
+  private floatLabel(prefix: string, text: string, tone: FloatTone): void {
+    const sprite = makeFloatLabel(prefix, text, tone);
+    const young = this.floats.filter((f) => f.age < FLOAT_TUNING.life * 0.5).length;
+    const f: FloatLabel = { sprite, age: 0, baseY: FLOAT_TUNING.startY + young * FLOAT_TUNING.height * 1.15 };
+    sprite.position.y = f.baseY;
+    this.floatGroup.add(sprite);
+    this.floats.push(f);
   }
 
   /** The camera's current look direction in the sim plane, for camera-relative controls. */

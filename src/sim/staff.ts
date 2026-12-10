@@ -102,7 +102,7 @@ export function recordBump(world: World, npc: number): void {
   c.lastByNpc.set(npc, world.tick);
   c.lastTick = world.tick;
   c.strikes++;
-  world.events.push({ type: 'strike', strikes: c.strikes, limit: t.strikesForComplaint });
+  world.events.push({ type: 'strike', npc, strikes: c.strikes, limit: t.strikesForComplaint });
 
   const over = c.strikes - t.strikesForComplaint;
   if (over === 0 || (over > 0 && over % t.strikesPerExtraStaff === 0 && c.called < t.maxStaff)) {

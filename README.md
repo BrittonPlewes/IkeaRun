@@ -20,8 +20,12 @@ It's built with TypeScript and [three.js](https://threejs.org/).
 - **Bulky flat-packs need a cart.** Grab one from a cart bay, push it to the warehouse rack shown
   on your list, and drive it out. Carts are heavy and drifty and won't fit through secret
   passages. Ram a loose floor item hard enough and it smashes.
-- **Check out at the exit.** Anything you picked up that wasn't on your list adds 2 seconds.
-  Anything you broke adds 3 seconds. Beat the par time to win.
+- **Mind the budget.** Every item has a price, and each store gives you enough money for your
+  list twice over. Brush past something you don't need and you've bought it. Spend too much
+  on extras and you can't afford the things on your list, so take an extra to any display that
+  sells it (even ones you found on the floor) to put it back and get your money back. You only
+  ever carry one of each thing.
+- **Check out at the exit.** Anything you broke adds 3 seconds. Beat the par time to win.
 
 ### Controls
 
@@ -38,11 +42,21 @@ It's built with TypeScript and [three.js](https://threejs.org/).
 
 Controls follow the camera when you're on foot. With a cart they follow the cart.
 
+**On a phone or tablet**, the joystick waits in the bottom-right corner: put your thumb on it and
+drag (a touch anywhere else works too, and the stick jumps there).
+How far you drag sets your speed. With a cart it works the same way: point where you want to go
+and the cart swings round and rolls that way (pull straight back to brake and back up). A **Grab cart** / **Let go** button
+appears when a cart is in reach, and the buttons along the bottom restart, resize the map, toggle
+sound and switch stores. Add `?touch=1` to the URL to try the phone controls on a desktop.
+
 ### Stores
 
-1. **Opening Day**: living room, bedroom and kitchen, to learn the ropes.
+1. **Opening Day**: living room, bedroom and kitchen, with only a few shoppers about, to learn the ropes.
 2. **The Showroom**: a bigger maze with more shortcuts and more people.
 3. **The Warehouse**: flat-packs, carts and racks.
+
+The game starts in Opening Day. Each store's exit is signposted with the store it leads to, and
+after checkout you can head straight on to it (Enter, or tap), or go again (R / ↻).
 
 ## Running it
 
@@ -113,7 +127,8 @@ Tile legend:
 | `s` | Secret passage (walkable, disguised as set dressing) |
 | `d` | Decoy (looks like a secret passage, but solid) |
 | `P` | Player start |
-| `E` | Exit |
+| `E` | Exit (two side by side: double doors) |
+| `N` | Entrance doors: solid wall with closed double doors drawn on it, by the start |
 
 Object types (displays, props, carts, shopper groups) and zone options are documented in
 `src/level/schema.ts`. If anything is wrong, the loader reports every problem it finds.

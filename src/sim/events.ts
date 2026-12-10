@@ -7,16 +7,18 @@ export type SimEvent =
   | { type: 'runStarted' }
   /** from/index: the display (shelf index) or floor item it came from; x, y: where that is. */
   | { type: 'itemPicked'; itemId: string; onList: boolean; from: 'shelf' | 'floor'; index: number; x: number; y: number }
-  /** An extra put back on a display that keeps several of them. */
+  /** An extra put back: on a display that stocked it (shelf), or on its spot on the floor (floor). */
   | { type: 'itemReturned'; itemId: string; shelf: number; x: number; y: number }
+  /** Touched something you can't afford. left: kronor you have; onList: it's something you need. */
+  | { type: 'overBudget'; itemId: string; price: number; left: number; onList: boolean }
   /** leftInCart: some of what's missing is in a cart you left behind. */
   | { type: 'checkoutBlocked'; missing: string[]; leftInCart: boolean }
-  /** seconds: raw clock; penalty: seconds added for extras and breakages; total: what counts against par. */
-  | { type: 'runFinished'; seconds: number; penalty: number; total: number }
+  /** seconds: raw clock; penalty: seconds added for breakages; total: what counts against par. spent / budget: kronor. */
+  | { type: 'runFinished'; seconds: number; penalty: number; total: number; spent: number; budget: number }
   /** The player hit a shopper hard. Position is the shopper's. */
   | { type: 'bump'; npc: number; strength: number; x: number; y: number }
-  /** A bump that counts toward a complaint. strikes: so far; limit: complaint at this many. */
-  | { type: 'strike'; strikes: number; limit: number }
+  /** A bump that counts toward a complaint. npc: who was hit; strikes: so far; limit: complaint at this many. */
+  | { type: 'strike'; npc: number; strikes: number; limit: number }
   /** Somebody complained: staff are on their way (staff: how many are now being sent in total). */
   | { type: 'complaint'; staff: number }
   /** A staff member walked onto the floor. */

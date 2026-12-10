@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { formatPrice, priceOf } from '../../level/catalog';
 
 /**
  * Small yellow price tags over loose floor items: a picture and a price.
@@ -22,13 +23,8 @@ export const loadImage = (url: string): HTMLImageElement => {
   return img;
 };
 
-/** A made-up but stable price, Swedish style ("149:-"). */
-export function priceOf(itemId: string): string {
-  let h = 0;
-  for (const ch of itemId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const prices = [9, 19, 29, 49, 79, 99, 149, 199, 299, 499, 799];
-  return `${prices[h % prices.length]}:-`;
-}
+/** The catalog price, e.g. "$1,295". */
+export const priceLabel = (itemId: string): string => formatPrice(priceOf(itemId));
 
 export class PriceTag {
   readonly sprite: THREE.Sprite;
@@ -36,13 +32,14 @@ export class PriceTag {
   private readonly texture: THREE.CanvasTexture;
   private key = '';
 
-  constructor(private readonly thumbnails: ReadonlyMap<string, string>) {
+  /** scale: bigger tags on small screens. */
+  constructor(private readonly thumbnails: ReadonlyMap<string, string>, scale = 1) {
     this.canvas.width = W;
     this.canvas.height = H;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture, transparent: true }));
-    this.sprite.scale.set((SIZE * W) / H, SIZE, 1);
+    this.sprite.scale.set((SIZE * scale * W) / H, SIZE * scale, 1);
     this.sprite.center.set(0.5, 0);
   }
 
@@ -94,7 +91,7 @@ export class PriceTag {
     } else {
       ctx.fillStyle = soldOut ? '#8d8b94' : '#2b2d42';
       ctx.font = `900 40px ${FONT}`;
-      ctx.fillText(soldOut ? 'Slut' : priceOf(itemId), (W - 10) / 2, H - 28);
+      ctx.fillText(soldOut ? 'Slut' : priceLabel(itemId), (W - 10) / 2, H - 28);
     }
     this.texture.needsUpdate = true;
   }

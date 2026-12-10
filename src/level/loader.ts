@@ -6,9 +6,9 @@ import type { Shelf } from '../sim/entities';
 import { computeExitDistance, computeExitFlow } from '../sim/navigation';
 import { createGrid, Dir, Tile, isSolid, tileAt, type DirKind, type Grid, type TileKind } from '../sim/grid';
 import { vec, type Vec2 } from '../sim/vec';
-import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isBulky, isKnownItem, type DisplayStyle } from './catalog';
+import { CATALOG, DISPLAY_RULES, DISPLAY_STYLES, defaultDisplay, footprintOf, isBulky, isKnownItem, suggestedBudget, totalPrice, type DisplayStyle } from './catalog';
 import { DISGUISE_LOOKS, FACINGS, PROP_KINDS, PROP_RULES, type DisguiseLook, type Facing, type PropKind } from './props';
-import { OBJECT_TYPES, PALETTES, TILE_LEGEND, type LevelData } from './schema';
+import { DEPT_ICONS, OBJECT_TYPES, PALETTES, TILE_LEGEND, type LevelData } from './schema';
 
 /** A stocked tile plus how it's presented (rendering only; the sim just sees a Shelf). */
 export interface StockedDisplay extends Shelf {
@@ -47,6 +47,10 @@ export interface ParsedLevel {
   disguises: Disguise[];
   /** Shoppers' route to the exit; shared by every run of this level. */
   exitFlow: Float32Array;
+  /** "N" tiles: wall with the (closed) doors you came in by drawn on it. */
+  entrances: { col: number; row: number }[];
+  /** Kronor you may spend this run. */
+  budget: number;
 }
 
 export class LevelError extends Error {
@@ -70,6 +74,7 @@ const CHAR_TO_TILE: Record<string, { tile: TileKind; flow: DirKind }> = {
   d: { tile: Tile.Decoy, flow: Dir.None },
   P: { tile: Tile.Floor, flow: Dir.None },
   E: { tile: Tile.Exit, flow: Dir.None },
+  N: { tile: Tile.Wall, flow: Dir.None },
 };
 
 /** Validate raw level JSON and build the runtime grid. Throws LevelError listing every problem. */
@@ -94,6 +99,7 @@ export function parseLevel(raw: unknown): ParsedLevel {
       problems.push(`zone "${key}" singleAisle must be true, false, or a direction (n, s, e, w)`);
     }
     if (def.shelving !== undefined && def.shelving !== 'shelf' && def.shelving !== 'rack') problems.push(`zone "${key}" has unknown shelving "${def.shelving}" (shelf, rack)`);
+    if (def.icon !== undefined && !DEPT_ICONS.includes(def.icon)) problems.push(`zone "${key}" has unknown icon "${def.icon}" (${DEPT_ICONS.join(', ')})`);
     if (def.disguise !== undefined && !DISGUISE_LOOKS.includes(def.disguise)) problems.push(`zone "${key}" has unknown disguise "${def.disguise}" (${DISGUISE_LOOKS.join(', ')})`);
   }
 
@@ -107,6 +113,7 @@ export function parseLevel(raw: unknown): ParsedLevel {
 
   const grid = createGrid(width, height, zoneKeys);
   const spawns: Vec2[] = [];
+  const entrances: { col: number; row: number }[] = [];
   let exits = 0;
 
   for (let r = 0; r < height; r++) {
@@ -131,6 +138,7 @@ export function parseLevel(raw: unknown): ParsedLevel {
       grid.flow[i] = def.flow;
       if (ch === 'P') spawns.push(vec(c + 0.5, r + 0.5));
       if (ch === 'E') exits++;
+      if (ch === 'N') entrances.push({ col: c, row: r });
     }
   }
 
@@ -142,6 +150,10 @@ export function parseLevel(raw: unknown): ParsedLevel {
     if (!(o.x >= 0 && o.x < width && o.y >= 0 && o.y < height)) problems.push(`object ${i} (${o.type}) is out of bounds`);
   });
   if (!isStringArray(data.shoppingList)) problems.push('"shoppingList" must be an array of item ids');
+  else if (data.budget !== undefined) {
+    const need = totalPrice(data.shoppingList);
+    if (!(typeof data.budget === 'number' && data.budget >= need)) problems.push(`"budget" must be a number that covers the shopping list ($${need})`);
+  }
 
   if (problems.length) throw new LevelError(id, problems);
 
@@ -158,7 +170,8 @@ export function parseLevel(raw: unknown): ParsedLevel {
   if (problems.length) throw new LevelError(id, problems);
 
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, exitFlow: computeExitFlow(grid, exitDistance) };
+  const budget = data.budget ?? suggestedBudget(data.shoppingList);
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, exitFlow: computeExitFlow(grid, exitDistance), entrances };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {
@@ -427,12 +440,22 @@ function checkPlayable(data: LevelData, grid: Grid, spawn: Vec2, shelves: Shelf[
   const needed = new Map<string, number>();
   for (const id of data.shoppingList) {
     if (!isKnownItem(id)) problems.push(`shopping list has unknown item "${id}"`);
+    if (needed.has(id)) problems.push(`shopping list has ${id} more than once (you can only carry one of each)`);
     needed.set(id, (needed.get(id) ?? 0) + 1);
   }
   for (const [id, n] of needed) {
     const have = available.get(id) ?? 0;
     if (isKnownItem(id) && have < n) problems.push(`shopping list needs ${n}× ${id} but only ${have} are stocked where the player can reach them`);
   }
+}
+
+/**
+ * Floor items with no display selling them anywhere. Extras only go back on a display,
+ * so a store level should have none (tests check the shipped ones; tiny test maps may).
+ */
+export function floorItemsWithoutDisplay(level: ParsedLevel): string[] {
+  const sold = new Set(level.shelves.flatMap((s) => s.stock));
+  return [...new Set(level.floorItems.map((f) => f.itemId).filter((id) => !sold.has(id)))];
 }
 
 /** Open tiles reachable on foot (or, for a cart, without secret passages). */

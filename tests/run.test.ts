@@ -55,14 +55,14 @@ describe('pickup on contact', () => {
     expect(w.shelves[0].stock).toHaveLength(1);
   });
 
-  it('takes another if you let go and touch again, and flags it as extra', () => {
+  it('never takes a second of something you already have', () => {
     const w = smallStore();
     run(w, { moveX: 0, moveY: -1 }, 0.4);
     run(w, { moveX: 1, moveY: 0 }, 0.6);
     run(w, { moveX: -1, moveY: 0 }, 0.4); // step away
-    const events = allEvents(w, { moveX: 1, moveY: 0 }, 0.6); // touch again
-    expect(events).toContainEqual(expect.objectContaining({ type: 'itemPicked', itemId: 'BLÖRKA', from: 'shelf', index: 0, onList: false }));
-    expect(w.basket).toEqual(['BLÖRKA', 'BLÖRKA']);
+    const events = allEvents(w, { moveX: 1, moveY: 0 }, 1); // lean on it again, well past the grace
+    expect(events.some((e) => e.type === 'itemPicked')).toBe(false);
+    expect(w.basket).toEqual(['BLÖRKA']);
   });
 });
 

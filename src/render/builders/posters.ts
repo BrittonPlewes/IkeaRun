@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CATALOG, type DisplayStyle } from '../../level/catalog';
-import { loadImage, priceOf } from './price-tags';
+import { loadImage, priceLabel } from './price-tags';
 
 /**
  * Product posters hanging on strings over each display: a big picture on
@@ -65,7 +65,8 @@ export class Poster {
   private key = '';
   private readonly phase: number;
 
-  constructor(private readonly thumbnails: ReadonlyMap<string, string>, x: number, top: number, z: number) {
+  /** scale: bigger boards on small screens; they grow upward so they still clear the display. */
+  constructor(private readonly thumbnails: ReadonlyMap<string, string>, x: number, top: number, z: number, scale = 1) {
     const S = POSTER_SIZE;
     const p = parts();
     this.canvas.width = W;
@@ -75,7 +76,8 @@ export class Poster {
     this.texture.anisotropy = 4;
     this.material = new THREE.MeshBasicMaterial({ map: this.texture, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide });
 
-    this.root.position.set(x, top, z);
+    this.root.position.set(x, top + POSTER_SIZE.height * (scale - 1), z);
+    this.root.scale.setScalar(scale);
     this.phase = x * 1.3 + z * 0.7;
     // Strings straight up from the dowel ends.
     for (const sx of [-1, 1]) {
@@ -176,7 +178,7 @@ export class Poster {
       ctx.fillStyle = soldOut ? '#8d8b94' : '#fffaf2';
       ctx.fillText(label, W - 18 - w / 2, H - 32);
     } else if (!soldOut) {
-      const price = priceOf(itemId);
+      const price = priceLabel(itemId);
       ctx.font = `900 34px ${FONT}`;
       const w = ctx.measureText(price).width + 24;
       ctx.fillStyle = '#ffd166';

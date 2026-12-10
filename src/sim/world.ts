@@ -1,4 +1,4 @@
-import { CATALOG, isBulky } from '../level/catalog';
+import { CATALOG, isBulky, priceOf, totalPrice } from '../level/catalog';
 import {
   CART_TUNING, applyProxies, cartCircles, cartProxies, createCarts, grabOrRelease, handItems, heldCart, integrateCart,
   itemsWithYou, removeFromPlayer, resolveRigVsGrid, rigMass, rigOf, rollParkedCart, steerHeldCart, syncHeldCart,
@@ -36,6 +36,8 @@ export interface WorldInit {
   /** Precomputed exit flow field (shared between runs); computed if omitted. */
   exitFlow?: Float32Array;
   seed?: number;
+  /** Kronor you may spend. Unlimited if omitted. */
+  budget?: number;
 }
 
 export interface World {
@@ -51,7 +53,10 @@ export interface World {
   endTick: number;
   currentZone: string | undefined;
   shoppingList: readonly string[];
+  /** Everything you've bought (what's with you, plus what's in carts you've left behind). */
   basket: string[];
+  /** Kronor you may spend; everything in the basket counts against it. */
+  budget: number;
   shelves: Shelf[];
   /** Per tile: index into shelves, or -1. */
   shelfIndex: Int16Array;
@@ -68,7 +73,7 @@ export interface World {
   carts: Cart[];
   /** Floor items smashed with a cart (charged at checkout). */
   broken: string[];
-  /** Time added to the clock (extras and breakages, at checkout). */
+  /** Time added to the clock (breakages, at checkout). */
   penalties: Penalty[];
   onExit: boolean;
   /** Decoy tile index the player is currently pressed against, or -1. */
@@ -87,7 +92,7 @@ export interface World {
 }
 
 export interface Penalty {
-  reason: 'extra' | 'broken';
+  reason: 'broken';
   /** The item's id. */
   what: string;
   seconds: number;
@@ -119,6 +124,7 @@ export function createWorld(init: WorldInit): World {
     currentZone: undefined,
     shoppingList: init.shoppingList ?? [],
     basket: [],
+    budget: init.budget ?? Infinity,
     shelves,
     shelfIndex,
     touchingShelves: new Map(),
@@ -151,9 +157,14 @@ export function elapsedSeconds(world: World): number {
 
 export const penaltySeconds = (world: World): number => world.penalties.reduce((sum, p) => sum + p.seconds, 0);
 
-/** What checkout would add right now: extras you have with you, and anything you've smashed. */
-export const pendingPenalty = (world: World): number =>
-  extraItems(world.shoppingList, itemsWithYou(world)).length * PENALTY_TUNING.extra + world.broken.length * PENALTY_TUNING.broken;
+/** What checkout would add right now: anything you've smashed. */
+export const pendingPenalty = (world: World): number => world.broken.length * PENALTY_TUNING.broken;
+
+/** Kronor spent so far: everything you've bought, wherever it is. */
+export const moneySpent = (world: World): number => totalPrice(world.basket);
+
+/** Kronor left to spend. */
+export const moneyLeft = (world: World): number => world.budget - moneySpent(world);
 
 /** Start the clock (and the crowd). Moving also starts it, if nothing else has. */
 export function startRun(world: World): void {
@@ -238,6 +249,7 @@ function smash(world: World, f: FloorItem, body: object, closing: number): boole
   if (!('cart' in body) || world.phase !== 'running' || closing < CART_TUNING.breakSpeed) return false;
   if (isStillNeeded(world.shoppingList, world.basket, f.itemId)) return false;
   world.broken.push(f.itemId);
+  f.smashed = true;
   world.events.push({ type: 'broke', itemId: f.itemId, x: f.pos.x, y: f.pos.y });
   return true;
 }
@@ -351,7 +363,7 @@ function updatePickups(world: World, dt: number): void {
   for (const [s, [x, y]] of touchedShelves) {
     const touched = world.touchingShelves.get(s) ?? 0;
     const shelf = world.shelves[s];
-    // A fresh touch on a display that keeps several of an extra you're carrying puts it back.
+    // A fresh touch on a display that sells an extra you're carrying puts it back.
     if (touched === 0) {
       const back = returnableExtra(world, shelf);
       if (back !== undefined) {
@@ -372,9 +384,10 @@ function updatePickups(world: World, dt: number): void {
 
   const nowFloor = new Map<number, number>();
   world.floorItems.forEach((f, i) => {
-    if (f.taken) return;
+    if (f.smashed) return;
     const touching = touchers.some(({ x, y, reach }) => (x - f.pos.x) ** 2 + (y - f.pos.y) ** 2 <= (reach + f.radius) ** 2);
     if (!touching) return;
+    if (f.taken) return; // extras go back on a display, not on the floor
     nowFloor.set(i, touchToTake(world, world.touchingFloor.get(i) ?? 0, dt, f.itemId, () => {
       f.taken = true;
       return { from: 'floor', index: i, x: f.pos.x, y: f.pos.y };
@@ -396,6 +409,8 @@ function touchToTake(
   take: () => { from: 'shelf' | 'floor'; index: number; x: number; y: number },
 ): number {
   if (touched < 0 || itemId === undefined) return touched;
+  // One of each: you never get a second of something you already own.
+  if (world.basket.includes(itemId)) return -1;
   const held = heldCart(world);
   if (isBulky(itemId) && !held) {
     world.events.push({ type: 'needsCart', itemId });
@@ -404,6 +419,13 @@ function touchToTake(
   const t = touched + dt;
   const onList = isStillNeeded(world.shoppingList, world.basket, itemId);
   if (!onList && t < PENALTY_TUNING.extraGrace - 1e-9) return t;
+  const price = priceOf(itemId);
+  const left = moneyLeft(world);
+  if (price > left) {
+    // Can't afford it: it stays put until you put an extra back.
+    world.events.push({ type: 'overBudget', itemId, price, left, onList });
+    return -1;
+  }
   const where = take();
   world.basket.push(itemId);
   held?.contents.push(itemId);
@@ -411,16 +433,12 @@ function touchToTake(
   return -1;
 }
 
-const countOf = (ids: readonly string[], id: string) => ids.reduce((n, x) => n + (x === id ? 1 : 0), 0);
 
 /** An extra in the basket this display would take back, if any. */
 export function returnableExtra(world: World, shelf: Shelf): string | undefined {
-  const initial = shelf.initial ?? [];
-  for (const id of new Set(extraItems(world.shoppingList, itemsWithYou(world)))) {
-    const kept = countOf(initial, id);
-    if (kept >= PENALTY_TUNING.returnMinStock && countOf(shelf.stock, id) < kept) return id;
-  }
-  return undefined;
+  // Any display that sells it takes it back, even a full one (say, one you found on the floor).
+  const sells = new Set(shelf.initial ?? []);
+  return extraItems(world.shoppingList, itemsWithYou(world)).find((id) => sells.has(id));
 }
 
 function updateCheckout(world: World): void {
@@ -436,13 +454,10 @@ function updateCheckout(world: World): void {
       world.phase = 'finished';
       world.outcome = 'checkout';
       world.endTick = world.tick;
-      for (const id of extraItems(world.shoppingList, withYou)) {
-        world.penalties.push({ reason: 'extra', what: id, seconds: PENALTY_TUNING.extra });
-      }
       for (const id of world.broken) world.penalties.push({ reason: 'broken', what: id, seconds: PENALTY_TUNING.broken });
       const seconds = elapsedSeconds(world);
       const penalty = penaltySeconds(world);
-      world.events.push({ type: 'runFinished', seconds, penalty, total: seconds + penalty });
+      world.events.push({ type: 'runFinished', seconds, penalty, total: seconds + penalty, spent: totalPrice(withYou), budget: world.budget });
     } else {
       const leftInCart = missingItems(world.shoppingList, world.basket).length < missing.length;
       world.events.push({ type: 'checkoutBlocked', missing, leftInCart });

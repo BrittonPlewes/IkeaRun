@@ -45,6 +45,14 @@ export const CART_TUNING = {
   /** ...and how quickly it stops once you let go of left/right, so it doesn't overshoot much. */
   spinStop: 40,
   /** A free-rolling cart slows by this fraction per second (and its spin by the other). */
+  /**
+   * Steering toward a direction (the touch stick, bots): turn strength per radian off course,
+   * the error ignored so a wobbly thumb doesn't weave, and the throttle curve (>1: gentle tilts
+   * crawl, full tilt still flies).
+   */
+  steerGain: 0.9,
+  steerSlack: 0.15,
+  throttleCurve: 1.6,
   parkedFriction: 1.6,
   parkedSpinFriction: 4,
   wallBounce: 0.25,
@@ -215,13 +223,21 @@ export function steerHeldCart(world: World, cart: Cart, input: InputFrame, contr
   p.facing = cart.heading;
 }
 
-/** No raw keys (tests, bots): steer toward the world-space move direction instead. */
+/**
+ * No raw keys (the touch stick, tests, bots): steer toward the world-space move direction,
+ * like walking. Pulling straight back brakes, then backs the cart up that way.
+ */
 function driveToward(heading: number, input: InputFrame): { forward: number; turn: number } {
+  const t = CART_TUNING;
   const len = Math.min(1, Math.hypot(input.moveX, input.moveY));
   if (len < 0.01) return { forward: 0, turn: 0 };
+  const throttle = len ** t.throttleCurve;
   const delta = shortest(heading, Math.atan2(input.moveY, input.moveX));
-  if (Math.abs(delta) > 2.4) return { forward: -len, turn: 0 }; // pulling back
-  return { forward: len * Math.max(0, Math.cos(delta)), turn: Math.max(-1, Math.min(1, delta * 1.5)) };
+  if (Math.abs(delta) > 2.4) return { forward: -throttle, turn: 0 }; // pulling back
+  const off = Math.max(0, Math.abs(delta) - t.steerSlack);
+  // A light thumb turns gently too.
+  const turn = Math.sign(delta) * Math.min(1, off * t.steerGain) * (0.5 + 0.5 * len);
+  return { forward: throttle * Math.max(0, Math.cos(delta)), turn };
 }
 
 /** Free-rolling carts coast to a stop. */

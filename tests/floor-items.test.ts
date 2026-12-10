@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LevelError, parseLevel } from '../src/level/loader';
 import type { LevelObject } from '../src/level/schema';
+import { priceOf } from '../src/level/catalog';
 import { PENALTY_TUNING } from '../src/sim/penalties';
 import type { InputFrame } from '../src/sim/input';
 import { SIM_DT, carrySpeedFactor, createWorld, stepWorld, type World } from '../src/sim/world';
@@ -102,7 +103,7 @@ describe('floor items', () => {
     expect(peak).toBeGreaterThan(0.5);
   });
 
-  it('leaning on one you do not need buys it after the grace period: +2 s at checkout', () => {
+  it('leaning on one you do not need buys it after the grace period: paid for, no time added', () => {
     const w = hall();
     const events = collect(w, { moveX: 0.6, moveY: 0 }, 2);
     expect(events).toContainEqual({ type: 'itemPicked', itemId: 'VOLMÅ', onList: false, from: 'floor', index: 0, x: 6.5, y: 2.5 });
@@ -110,7 +111,26 @@ describe('floor items', () => {
     expect(w.basket).toEqual(['VOLMÅ']);
     // It's gone, so you walk on through to the exit.
     const finished = collect(w, { moveX: 1, moveY: 0 }, 2).find((e) => e.type === 'runFinished');
-    expect(finished?.type === 'runFinished' && finished.penalty).toBe(PENALTY_TUNING.extra);
+    expect(finished?.type === 'runFinished' && finished.penalty).toBe(0);
+    expect(finished?.type === 'runFinished' && finished.spent).toBe(priceOf('VOLMÅ'));
+  });
+
+  it('the empty spot an extra came from does not take it back (displays do)', () => {
+    const w = hall();
+    for (let i = 0; i < 300 && !w.floorItems[0].taken; i++) stepWorld(w, { moveX: 0.6, moveY: 0 });
+    expect(w.basket).toEqual(['VOLMÅ']);
+    collect(w, { moveX: -1, moveY: 0 }, 0.25); // step back off the spot...
+    const events = collect(w, { moveX: 1, moveY: 0 }, 0.6); // ...and walk over it again
+    expect(events.some((e) => e.type === 'itemReturned')).toBe(false);
+    expect(w.basket).toEqual(['VOLMÅ']);
+  });
+
+  it('leaves one alone if you already have one', () => {
+    const w = hall();
+    w.basket.push('VOLMÅ'); // say, off a display earlier
+    collect(w, { moveX: 0.6, moveY: 0 }, 1.2);
+    expect(w.floorItems[0].taken).toBe(false);
+    expect(w.basket).toEqual(['VOLMÅ']);
   });
 
   it('one on your list comes with you on first touch', () => {
@@ -180,7 +200,7 @@ describe('grace period for extras', () => {
     expect(w.shelves[0].stock).toEqual(['GLUMPA']);
   });
 
-  it('lingering for the grace period does, and it costs seconds at checkout', () => {
+  it('lingering for the grace period does, and it costs money, not seconds', () => {
     const w = shelfStore(['GLUMPA', 'BLÖRKA'], ['BLÖRKA']); // BLÖRKA comes off first (end of stock)
     pushUntilTouching(w);
     expect(w.basket).toEqual(['BLÖRKA']);
@@ -197,7 +217,8 @@ describe('grace period for extras', () => {
     const finished = events.find((e) => e.type === 'runFinished');
     expect(finished?.type).toBe('runFinished');
     if (finished?.type !== 'runFinished') return;
-    expect(finished.penalty).toBe(PENALTY_TUNING.extra);
-    expect(w.penalties).toEqual([{ reason: 'extra', what: 'GLUMPA', seconds: PENALTY_TUNING.extra }]);
+    expect(finished.penalty).toBe(0);
+    expect(w.penalties).toEqual([]);
+    expect(finished.spent).toBe(priceOf('BLÖRKA') + priceOf('GLUMPA'));
   });
 });

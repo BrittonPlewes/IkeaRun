@@ -3,8 +3,8 @@
   "name": "Store 1: Opening Day",
   "tiles": [
     "########################################",
-    "#P.......==.........==.........==......#",
-    "#........==.........==.........==......#",
+    "NP.......==.........==.........==......#",
+    "N........==.........==.........==......#",
     "#..>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>v..#",
     "#....==.........==.........==.......v..#",
     "#....==.........==.........==.......v..#",
@@ -19,7 +19,7 @@
     "#..v..######d#######d#########s####s####",
     "#..v.....==.......==.......==..........#",
     "#..v.....==.......==.......==..........#",
-    "#..v...................................#",
+    "#..v...................................E",
     "#..>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>E",
     "#.......==.......==.......==...........#",
     "#.......==.......==.......==...........#",
@@ -53,17 +53,20 @@
     "L": {
       "name": "Vardagsrum",
       "palette": "warm",
-      "disguise": "curtain"
+      "disguise": "curtain",
+      "icon": "living"
     },
     "B": {
       "name": "Sovrum",
       "palette": "cool",
-      "disguise": "wardrobe"
+      "disguise": "wardrobe",
+      "icon": "bedroom"
     },
     "K": {
       "name": "Kök",
       "palette": "fresh",
-      "disguise": "door"
+      "disguise": "door",
+      "icon": "kitchen"
     }
   },
   "objects": [
@@ -221,49 +224,19 @@
       "type": "npcGroup",
       "x": 13,
       "y": 3,
-      "count": 4
-    },
-    {
-      "type": "npcGroup",
-      "x": 24,
-      "y": 5,
-      "count": 3
-    },
-    {
-      "type": "npcGroup",
-      "x": 33,
-      "y": 2,
-      "count": 5
-    },
-    {
-      "type": "npcGroup",
-      "x": 12,
-      "y": 6,
       "count": 2
     },
     {
       "type": "npcGroup",
       "x": 37,
       "y": 5,
-      "count": 3
-    },
-    {
-      "type": "npcGroup",
-      "x": 30,
-      "y": 10,
-      "count": 4
+      "count": 2
     },
     {
       "type": "npcGroup",
       "x": 20,
       "y": 12,
-      "count": 5
-    },
-    {
-      "type": "npcGroup",
-      "x": 10,
-      "y": 9,
-      "count": 3
+      "count": 2
     },
     {
       "type": "npcGroup",
@@ -273,75 +246,15 @@
     },
     {
       "type": "npcGroup",
-      "x": 6,
-      "y": 17,
-      "count": 4
-    },
-    {
-      "type": "npcGroup",
-      "x": 15,
-      "y": 18,
-      "count": 3
-    },
-    {
-      "type": "npcGroup",
       "x": 22,
       "y": 16,
-      "count": 5
-    },
-    {
-      "type": "npcGroup",
-      "x": 33,
-      "y": 19,
-      "count": 3
+      "count": 2
     },
     {
       "type": "npcGroup",
       "x": 31,
       "y": 17,
       "count": 2
-    },
-    {
-      "type": "npcGroup",
-      "x": 28,
-      "y": 18,
-      "count": 4
-    },
-    {
-      "type": "npcGroup",
-      "x": 1,
-      "y": 18,
-      "count": 5
-    },
-    {
-      "type": "npcGroup",
-      "x": 21,
-      "y": 3,
-      "count": 4
-    },
-    {
-      "type": "npcGroup",
-      "x": 28,
-      "y": 3,
-      "count": 2
-    },
-    {
-      "type": "npcGroup",
-      "x": 13,
-      "y": 10,
-      "count": 3
-    },
-    {
-      "type": "npcGroup",
-      "x": 8,
-      "y": 5,
-      "count": 3
-    },
-    {
-      "type": "npcGroup",
-      "x": 10,
-      "y": 18,
-      "count": 3
     },
     {
       "type": "floorItem",
@@ -456,6 +369,49 @@
       "x": 38,
       "y": 17,
       "item": "PLINKA"
+    },
+    {
+      "type": "shelf",
+      "x": 10,
+      "y": 15,
+      "stock": [
+        "GLÖTTA",
+        "GLÖTTA",
+        "GLÖTTA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 27,
+      "y": 20,
+      "stock": [
+        "PLINKA",
+        "PLINKA",
+        "PLINKA"
+      ],
+      "display": "shelf"
+    },
+    {
+      "type": "shelf",
+      "x": 21,
+      "y": 1,
+      "stock": [
+        "SKIMLA",
+        "SKIMLA"
+      ],
+      "display": "floor"
+    },
+    {
+      "type": "shelf",
+      "x": 5,
+      "y": 4,
+      "stock": [
+        "VOLMÅ",
+        "VOLMÅ",
+        "VOLMÅ"
+      ],
+      "display": "pedestal"
     }
   ],
   "shoppingList": [
@@ -463,5 +419,6 @@
     "FNÜGGEL",
     "SKRÅLLA"
   ],
-  "parTime": 35
+  "parTime": 35,
+  "next": "store-02"
 }

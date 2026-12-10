@@ -173,6 +173,8 @@ export function planWallPosters(level: ParsedLevel): WallPosterPlan[] {
   for (let r = 0; r < grid.height; r++) {
     for (let c = 0; c < grid.width; c++) {
       if (tileAt(grid, c, r) !== Tile.Wall) continue;
+      // Leave the entrance doors (and the wall right beside them) bare.
+      if (level.entrances?.some((e) => Math.abs(e.col - c) + Math.abs(e.row - r) <= 1)) continue;
       for (const dir of [Dir.N, Dir.E, Dir.S, Dir.W] as const) {
         const [dx, dy] = DIR_VECTORS[dir];
         if (tileAt(grid, c + dx, r + dy) !== Tile.Floor) continue;

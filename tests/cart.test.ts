@@ -113,6 +113,29 @@ describe('pushing', () => {
     expect(w.player.vel.x * Math.cos(c.heading) + w.player.vel.y * Math.sin(c.heading)).toBeLessThan(-0.3);
   });
 
+  it('on touch (no cart-space keys) it swings round to where you point and rolls that way, like walking', () => {
+    const tiles = ['#########', '#.......#', '#.......#', '#P......#', '#.......#', '#.......#', '#.......E', '#########'];
+    const w = world(tiles, [{ type: 'cart', x: 2, y: 3 }]);
+    grab(w);
+    const c = heldCart(w)!;
+    const y0 = w.player.pos.y;
+    run(w, { moveX: 0, moveY: 1 }, 0.9); // point south, a quarter turn from where it faces
+    expect(Math.abs(c.heading - Math.PI / 2)).toBeLessThan(0.3);
+    expect(w.player.pos.y - y0).toBeGreaterThan(0.3);
+  });
+
+  it('a light thumb turns and pushes more gently than full tilt', () => {
+    const tiles = ['#########', '#.......#', '#.......#', '#P......#', '#.......#', '#.......#', '#.......E', '#########'];
+    const spinAfter = (tilt: number) => {
+      const w = world(tiles, [{ type: 'cart', x: 2, y: 3 }]);
+      grab(w);
+      run(w, { moveX: 0, moveY: tilt }, 0.25);
+      return heldCart(w)!.heading;
+    };
+    expect(spinAfter(0.35)).toBeLessThan(spinAfter(1));
+    expect(spinAfter(0.35)).toBeGreaterThan(0);
+  });
+
   it('a cart will not fit through a secret passage', () => {
     // Left room → secret passage at (4, 2) → right room and the exit.
     const tiles = ['###d######', '#P..#....#', '#...s....E', '#...#....#', '##########'];

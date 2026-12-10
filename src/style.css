@@ -50,7 +50,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-list-row.extra .check { border-color: #d62246; }
 
 .hud-toast {
-  position: absolute; bottom: 64px; left: 50%; transform: translate(-50%, 20px);
+  position: absolute; top: 118px; left: 50%; transform: translate(-50%, -20px); z-index: 1;
+  max-width: min(560px, 90vw); text-align: center; box-sizing: border-box;
   background: var(--paper); padding: 10px 20px; border-radius: 999px; font-weight: 800;
   opacity: 0; transition: opacity 0.15s, transform 0.25s cubic-bezier(.3,1.6,.5,1);
   box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
@@ -79,6 +80,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-results-card .receipt-row.clean { color: #06a77d; font-weight: 700; }
 .hud-results-card .receipt-row.total { font-weight: 900; border-top: 1px solid rgba(43, 45, 66, 0.2); margin-top: 4px; padding-top: 6px; }
 .hud-results-card .again { margin-top: 18px; font-weight: 800; opacity: 0.7; }
+.hud-results-card .next {
+  margin-top: 16px; padding: 10px 16px; border-radius: 999px; background: #06a77d; color: #fffaf2;
+  font-weight: 900; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.2); animation: popin 0.3s ease-out, bob 1.2s 0.3s ease-in-out infinite;
+}
+.hud-results-card .next + .again { margin-top: 10px; }
 @keyframes popin { from { transform: scale(0.6); opacity: 0; } }
 .hud-clock { transition: transform 0.15s; transform-origin: left center; }
 .hud-clock.pop { transform: scale(1.15); }
@@ -165,6 +171,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-patience .more { color: #ff8fa3; }
 @keyframes pipin { from { transform: scale(2.2); } }
 
+/* Wallet: what's left of the budget. */
+.hud-wallet {
+  position: absolute; top: 128px; left: 20px; color: var(--paper); display: flex; align-items: baseline; gap: 8px;
+  font-weight: 800; font-variant-numeric: tabular-nums;
+  transition: transform 0.2s cubic-bezier(.3,1.6,.5,1); transform-origin: left center;
+}
+.hud-wallet .label { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.75; }
+.hud-wallet .left { font-size: 20px; color: #ffd166; }
+.hud-wallet .of { font-size: 12px; opacity: 0.6; }
+.hud-wallet.tight .left { color: #ff8fa3; }
+.hud-wallet.pop { transform: scale(1.2); }
+.hud-wallet.shake { animation: shake 0.4s; }
+@keyframes shake { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
+/* Prices on the list, intro and receipt. */
+.hud-list-row .price { margin-left: auto; padding-left: 10px; font-weight: 800; font-size: 13px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.hud-intro-card .item .price { margin-top: 2px; font-weight: 900; font-size: 13px; display: inline-block; background: #ffd166; padding: 1px 8px; border-radius: 999px; }
+.hud-results-card .receipt-row.subtotal { font-weight: 800; border-top: 1px dashed rgba(43, 45, 66, 0.25); margin-top: 4px; padding-top: 4px; }
+/* Department pictogram in the zone pill. */
+.hud-zone { display: flex; align-items: center; gap: 8px; }
+.hud-zone .icon { width: 1.4em; height: 1.4em; }
+
 /* Banner: complaints and sightings. */
 .hud-alert {
   position: absolute; top: 64px; left: 50%; transform: translate(-50%, -16px) scale(0.9); opacity: 0;
@@ -174,6 +201,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-alert.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .hud-alert.bad { background: #d62246; }
 .hud-alert.calm { background: #078a68; }
+.hud-alert.warn { background: #f4a261; color: #2b2d42; }
 
 /* Red edge while staff are on your tail. */
 .hud-danger {
@@ -201,3 +229,213 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 .hud-prompt.show { opacity: 0.92; transform: translate(-50%, 0); }
 .hud-intro-card .item.bulky .sub { color: #3d5a80; font-weight: 800; }
 .hud-intro-card .rules + .rules { margin-top: 6px; color: #3d5a80; }
+
+/* Intro and results cards cover the minimap. */
+.hud-intro, .hud-results { z-index: 2; }
+
+/* ---------- Touch screens ---------- */
+/* No pinch-zoom, double-tap zoom, text selection or pull-to-refresh while playing. */
+body.is-touch { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.touch-pad { position: fixed; inset: 0; touch-action: none; }
+.touch-stick {
+  position: fixed; left: 0; top: 0; width: 120px; height: 120px; margin: -60px 0 0 -60px;
+  border-radius: 50%; background: rgba(255, 250, 242, 0.14); border: 3px solid rgba(255, 250, 242, 0.55);
+  box-sizing: border-box; pointer-events: none;
+}
+/* Resting in the bottom-right corner between touches (glides back there on release). */
+.touch-stick.home {
+  transform: translate(calc(100vw - 92px), calc(100dvh - 140px - env(safe-area-inset-bottom)));
+  opacity: 0.6; transition: transform 0.25s ease-out, opacity 0.25s;
+}
+.touch-stick.home .touch-knob { animation: stickhint 2.4s ease-in-out infinite; }
+@keyframes stickhint { 0%, 60%, 100% { transform: translate(0, 0); } 70% { transform: translate(0, -14px); } 80% { transform: translate(10px, -8px); } }
+.touch-knob {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  border-radius: 50%; background: rgba(255, 250, 242, 0.9); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.touch-ui { position: fixed; inset: 0; pointer-events: none; }
+.touch-ui button {
+  pointer-events: auto; touch-action: none; font: inherit; font-weight: 900; color: var(--ink);
+  background: var(--paper); border: 0; border-radius: 12px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.touch-ui button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.touch-row {
+  position: absolute; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex; gap: 6px;
+}
+.touch-row button { min-width: 40px; height: 40px; padding: 0 10px; font-size: 15px; opacity: 0.85; }
+.touch-row button.current { background: #ffd23f; }
+.touch-row button.off { text-decoration: line-through; opacity: 0.5; }
+.touch-cart {
+  position: absolute; right: 16px; bottom: calc(45% + env(safe-area-inset-bottom));
+  width: 92px; height: 92px; border-radius: 50% !important; font-size: 15px; line-height: 1.1;
+  background: #ffd23f !important; opacity: 0; transform: scale(0.6); pointer-events: none !important;
+  transition: opacity 0.15s, transform 0.2s cubic-bezier(.3,1.6,.5,1);
+}
+.touch-cart.show { opacity: 1; transform: scale(1); pointer-events: auto !important; }
+/* Buttons replace the key hints. */
+body.is-touch .hud-help, body.is-touch .hud-prompt { display: none; }
+
+/* ---------- Small screens (phones) ---------- */
+@media (max-width: 640px), (max-height: 480px) {
+  .hud-level { top: calc(10px + env(safe-area-inset-top)); left: 12px; font-size: 11px; }
+  .hud-clock { top: calc(26px + env(safe-area-inset-top)); left: 12px; font-size: 24px; }
+  .hud-clock span { font-size: 11px; }
+  .hud-patience { top: calc(76px + env(safe-area-inset-top)); left: 12px; font-size: 10px; }
+  .hud-patience .pip { width: 9px; height: 9px; }
+  .hud-wallet { top: calc(94px + env(safe-area-inset-top)); left: 12px; gap: 6px; }
+  .hud-wallet .label, .hud-wallet .of { font-size: 10px; }
+  .hud-wallet .left { font-size: 15px; }
+  /* No department pill on phones: the hanging signs say it, and the screen is busy enough. */
+  .hud-zone { display: none !important; }
+  .hud-alert { top: calc(124px + env(safe-area-inset-top)); font-size: 15px; padding: 7px 14px; }
+  /* Bottom-left (above the touch buttons), 20% smaller and see-through, so it doesn't hide the store.
+     (`scale` stacks with the pop animation's transform.) */
+  .hud-list {
+    top: auto; right: auto; left: 10px; bottom: calc(64px + env(safe-area-inset-bottom));
+    min-width: 0; padding: 6px 10px; border-radius: 12px;
+    scale: 0.8; transform-origin: bottom left; background: rgba(255, 250, 242, 0.62); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.12);
+  }
+  /* The intro card flies off toward where the list now lives. */
+  .hud-intro.leaving .hud-intro-card { transform: translate(-30vw, 40vh) scale(0.25); }
+  .hud-list-row .icon { background-color: rgba(239, 233, 222, 0.55); }
+  .hud-list-title { font-size: 10px; margin: 0 0 2px; }
+  .hud-list-row { padding: 2px 0; gap: 6px; }
+  .hud-list-row .icon { width: 28px; height: 28px; border-radius: 7px; }
+  .hud-list-row .name { font-size: 12px; }
+  .hud-list-row .sub { display: none; }
+  .hud-list-row .price { font-size: 11px; padding-left: 6px; }
+  .hud-list-row .check { width: 14px; height: 14px; font-size: 10px; }
+  .hud-map { right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); max-width: 40vw; max-height: 28vh; height: auto !important; width: auto !important; }
+  .hud-toast { top: calc(160px + env(safe-area-inset-top)); font-size: 14px; max-width: 92vw; padding: 8px 16px; }
+  .hud-intro-card { padding: 16px 16px 14px; max-height: 88vh; overflow: auto; }
+  .hud-intro-card .title { font-size: 22px; margin-bottom: 10px; }
+  .hud-intro-card .items { gap: 8px; }
+  .hud-intro-card .item { width: 92px; padding: 6px 4px; }
+  .hud-intro-card .item .icon { width: 56px; height: 56px; }
+  .hud-intro-card .item .name { font-size: 13px; }
+  .hud-intro-card .rules { font-size: 12px; }
+  .hud-intro-card .hint { font-size: 16px; }
+  .hud-results-card { padding: 18px 20px; max-width: 90vw; max-height: 90vh; overflow: auto; box-sizing: border-box; }
+  .hud-results-card .time { font-size: 40px; }
+  .hud-results-card .receipt { min-width: 0; }
+  .hud-count .num { font-size: 84px; }
+}
+
+/* ---------- Title screen (touch only): the name and three looping control demos ---------- */
+.hud-title {
+  position: absolute; inset: 0; z-index: 3; display: grid; place-items: center;
+  background: #2b2d42; transition: opacity 0.35s, transform 0.35s;
+}
+.hud-title.leaving { opacity: 0; transform: scale(1.06); }
+.hud-title-card { text-align: center; color: var(--paper); padding: 20px 16px; max-width: 94vw; }
+.hud-title .logo {
+  display: inline-block; font-size: 52px; font-weight: 900; letter-spacing: 0.02em; line-height: 1;
+  color: #2b2d42; background: #ffd23f; padding: 10px 22px 12px; border-radius: 18px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.3); transform: rotate(-3deg); animation: logoin 0.6s cubic-bezier(.3,1.6,.5,1);
+}
+@keyframes logoin { from { transform: rotate(-12deg) scale(0.3); opacity: 0; } }
+.hud-title .tagline { margin: 16px 0 18px; font-weight: 800; font-size: 15px; opacity: 0.85; }
+.hud-title .demos { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.hud-title .store { margin-top: 16px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.5; }
+.hud-title .hint { margin-top: 8px; font-weight: 900; font-size: 20px; animation: bob 1.2s ease-in-out infinite; }
+
+.title-demo { width: 104px; animation: popin 0.4s ease-out backwards; }
+.title-demo:nth-child(2) { animation-delay: 0.12s; }
+.title-demo:nth-child(3) { animation-delay: 0.24s; }
+.title-demo .stage {
+  position: relative; height: 96px; border-radius: 14px; overflow: hidden;
+  background: #efe9de; box-shadow: inset 0 0 0 3px rgba(255, 250, 242, 0.9);
+}
+.title-demo .caption { margin-top: 6px; font-size: 12px; font-weight: 800; line-height: 1.2; }
+.title-demo .stage > div { position: absolute; }
+/* Shared actors. */
+.title-demo .player {
+  width: 18px; height: 18px; border-radius: 50%; background: #ef476f;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18), 0 0 0 3px #ffe0c2;
+}
+.title-demo .finger {
+  width: 26px; height: 26px; border-radius: 50%; background: rgba(43, 45, 66, 0.35); border: 2px solid rgba(43, 45, 66, 0.55);
+}
+
+/* 1. Drag to walk: a stick appears under the thumb; the shopper walks where it points. */
+.demo-walk .player { left: 8px; top: 44px; animation: walk-player 2.8s ease-in-out infinite; }
+.demo-walk .ring {
+  left: 60px; top: 54px; width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid rgba(43, 45, 66, 0.35); animation: walk-ring 2.8s ease-in-out infinite;
+}
+.demo-walk .knob {
+  left: 70px; top: 64px; width: 20px; height: 20px; border-radius: 50%; background: rgba(43, 45, 66, 0.55);
+  animation: walk-knob 2.8s ease-in-out infinite;
+}
+.demo-walk .finger { left: 67px; top: 61px; animation: walk-knob 2.8s ease-in-out infinite; }
+@keyframes walk-ring { 0%, 12% { opacity: 0.5; } 20%, 80% { opacity: 1; } 90%, 100% { opacity: 0.5; } }
+@keyframes walk-knob {
+  0%, 12% { opacity: 0.5; transform: translate(-3px, -3px); }
+  20% { opacity: 1; transform: translate(-3px, -3px); }
+  35%, 70% { opacity: 1; transform: translate(12px, -8px); }
+  80% { opacity: 1; transform: translate(-3px, -3px); }
+  90%, 100% { opacity: 0.5; transform: translate(-3px, -3px); }
+}
+.demo-walk .finger { animation-name: walk-finger; }
+@keyframes walk-finger {
+  0%, 12% { opacity: 0; transform: translate(-3px, -3px); }
+  20% { opacity: 1; transform: translate(-3px, -3px); }
+  35%, 70% { opacity: 1; transform: translate(12px, -8px); }
+  80% { opacity: 1; transform: translate(-3px, -3px); }
+  90%, 100% { opacity: 0; transform: translate(-3px, -3px); }
+}
+@keyframes walk-player {
+  0%, 25% { transform: translate(0, 0); opacity: 1; }
+  80% { transform: translate(40px, -30px); opacity: 1; }
+  92% { transform: translate(40px, -30px); opacity: 0; }
+  100% { transform: translate(0, 0); opacity: 0; }
+}
+
+/* 2. Grab: walk into an item and it pops into your bag. */
+.demo-grab .player { left: 10px; top: 40px; animation: grab-player 2.4s ease-in-out infinite; }
+.demo-grab .item {
+  left: 66px; top: 36px; width: 22px; height: 26px; border-radius: 6px 6px 4px 4px; background: #118ab2;
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.2); animation: grab-item 2.4s ease-in-out infinite;
+}
+.demo-grab .plus {
+  left: 52px; top: 22px; font-size: 13px; font-weight: 900; color: #06a77d; white-space: nowrap;
+  animation: grab-plus 2.4s ease-out infinite;
+}
+.demo-grab .plus::after { content: '+1'; }
+@keyframes grab-player {
+  0% { transform: translateX(0); opacity: 0; } 8% { opacity: 1; }
+  45%, 75% { transform: translateX(46px); opacity: 1; }
+  90%, 100% { transform: translateX(46px); opacity: 0; }
+}
+@keyframes grab-item {
+  0%, 40% { transform: scale(1); opacity: 1; }
+  52% { transform: translate(-14px, 4px) scale(0.2); opacity: 0; }
+  88% { transform: scale(0); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes grab-plus { 0%, 45% { opacity: 0; transform: translateY(6px); } 55% { opacity: 1; } 80%, 100% { opacity: 0; transform: translateY(-14px); } }
+
+/* 3. Cart: tap the big yellow button. */
+.demo-cart .flatpack {
+  left: 12px; top: 28px; width: 34px; height: 40px; border-radius: 3px; background: #d4a373;
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.15), inset 6px 0 0 rgba(255, 255, 255, 0.15);
+}
+.demo-cart .flatpack::after { content: ''; position: absolute; left: 14px; top: 0; width: 6px; height: 100%; background: rgba(255, 250, 242, 0.5); }
+.demo-cart .cartbtn {
+  right: 12px; top: 26px; width: 44px; height: 44px; border-radius: 50%; background: #ffd23f;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); animation: cart-press 2s ease-in-out infinite;
+}
+.demo-cart .cartbtn::after { content: '🛒'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 20px; }
+.demo-cart .tap {
+  right: 21px; top: 35px; width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(43, 45, 66, 0.6);
+  animation: cart-tap 2s ease-out infinite;
+}
+@keyframes cart-press { 0%, 40%, 60%, 100% { transform: scale(1); } 50% { transform: scale(0.86) translateY(2px); } }
+@keyframes cart-tap { 0%, 45% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(0.8); } 80%, 100% { opacity: 0; transform: scale(1.8); } }
+
+@media (max-height: 480px) {
+  .hud-title .logo { font-size: 36px; }
+  .hud-title .tagline { margin: 10px 0 10px; }
+  .title-demo .stage { height: 76px; }
+}

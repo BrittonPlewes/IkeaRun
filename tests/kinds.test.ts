@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import store01 from '../src/level/levels/store-01.json';
+import store02 from '../src/level/levels/store-02.json';
 import { parseLevel, type ParsedLevel } from '../src/level/loader';
 import type { LevelObject } from '../src/level/schema';
 import type { NpcKind } from '../src/sim/entities';
@@ -18,7 +18,7 @@ const run = (w: World, input: InputFrame, seconds: number, each?: (w: World) => 
 const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 describe('mixed ages', () => {
-  const w = worldOf(parseLevel(store01));
+  const w = worldOf(parseLevel(store02 as never));
   const of = (k: NpcKind) => w.npcs.filter((n) => n.kind === k);
 
   it('the store has children, adults and elders, and every group is led by an adult', () => {
@@ -35,7 +35,7 @@ describe('mixed ages', () => {
   });
 
   it('children wander off far more often than adults, and wobble more', () => {
-    const w = worldOf(parseLevel(store01), 3);
+    const w = worldOf(parseLevel(store02 as never), 3);
     const strayStarts: Record<NpcKind, number> = { child: 0, adult: 0, elder: 0 };
     const wobble: Record<NpcKind, number[]> = { child: [], adult: [], elder: [] };
     const wasStraying = w.npcs.map(() => false);

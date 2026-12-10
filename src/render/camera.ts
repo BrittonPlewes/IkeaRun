@@ -41,11 +41,12 @@ export class AisleCamera {
   private initialized = false;
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(CAMERA_TUNING.fov, aspect, 0.5, 200);
+    this.camera = new THREE.PerspectiveCamera(fovFor(aspect), aspect, 0.5, 200);
   }
 
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
+    this.camera.fov = fovFor(aspect);
     this.camera.updateProjectionMatrix();
   }
 
@@ -134,4 +135,16 @@ export function shortestAngle(from: number, to: number): number {
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
   return d;
+}
+
+/**
+ * Vertical field of view for a screen shape. Landscape uses the tuned fov;
+ * on a tall (portrait) screen it opens up so you still see as much to the
+ * sides as a square screen would.
+ */
+export function fovFor(aspect: number): number {
+  const fov = CAMERA_TUNING.fov;
+  if (aspect >= 1) return fov;
+  const halfTan = Math.tan(THREE.MathUtils.degToRad(fov / 2)) / aspect;
+  return THREE.MathUtils.radToDeg(2 * Math.atan(halfTan));
 }

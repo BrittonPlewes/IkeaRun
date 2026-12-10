@@ -13,6 +13,8 @@ export interface FloorItem {
   itemId: string;
   radius: number;
   taken: boolean;
+  /** Smashed by a cart (taken, but gone for good: it can't be put back). */
+  smashed: boolean;
   /** 0..1, how hard it's rocking; decays over time. */
   wobble: number;
   /** Direction it was last knocked (radians, sim plane). */
@@ -37,7 +39,7 @@ export const FLOOR_ITEM_TUNING = {
 } as const;
 
 export function createFloorItems(defs: readonly FloorItemDef[]): FloorItem[] {
-  return defs.map((d) => ({ pos: { x: d.pos.x, y: d.pos.y }, itemId: d.itemId, radius: d.radius, taken: false, wobble: 0, knockDir: 0 }));
+  return defs.map((d) => ({ pos: { x: d.pos.x, y: d.pos.y }, itemId: d.itemId, radius: d.radius, taken: false, smashed: false, wobble: 0, knockDir: 0 }));
 }
 
 /** Return true if this impact destroys the item (the body then carries on through). */

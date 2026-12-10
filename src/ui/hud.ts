@@ -1,13 +1,17 @@
 import type { Sfx } from '../audio/sfx';
-import { CATALOG, isBulky } from '../level/catalog';
+import { CATALOG, formatPrice, isBulky, priceOf, totalPrice } from '../level/catalog';
 import type { LevelData } from '../level/schema';
 import type { SimEvent } from '../sim/events';
 import { PENALTY_TUNING } from '../sim/penalties';
+import { deptIconUrl } from '../render/dept-icons';
 import { starsFor } from '../sim/score';
 import { STAFF_TUNING } from '../sim/staff';
 import { extraItems, missingItems } from '../sim/shopping';
-import { grabbableCart, heldCart } from '../sim/cart';
-import { elapsedSeconds, pendingPenalty, type World } from '../sim/world';
+import { grabbableCart, heldCart, itemsWithYou } from '../sim/cart';
+import { elapsedSeconds, moneyLeft, pendingPenalty, type World } from '../sim/world';
+
+/** Bumps before the banner warns that someone's about to complain. */
+const PATIENCE_WARNING = 3;
 
 /** What the results card needs to know about personal bests. */
 export interface RunRecord {
@@ -25,6 +29,8 @@ export class Hud {
   private readonly count: HTMLDivElement;
   private readonly results: HTMLDivElement;
   private readonly patience: HTMLDivElement;
+  private readonly wallet: HTMLDivElement;
+  private shownMoney = NaN;
   private readonly alert: HTMLDivElement;
   private readonly danger: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
@@ -41,6 +47,13 @@ export class Hud {
   private flash: string | undefined;
 
   /** icons: item id → image URL (rendered thumbnails). */
+  /** Playing on a touch screen: hints mention taps and buttons instead of keys. */
+  touch = false;
+  /** The store this one's exit leads to, offered once the receipt has printed. */
+  next: { id: string; name: string } | undefined;
+  /** True once a checkout's results are fully shown and the next store can be entered. */
+  nextReady = false;
+
   constructor(
     root: HTMLElement,
     private readonly level: LevelData,
@@ -57,11 +70,12 @@ export class Hud {
     this.count = el('div', 'hud-count', '');
     this.results = el('div', 'hud-results', '');
     this.patience = el('div', 'hud-patience', '');
+    this.wallet = el('div', 'hud-wallet', '');
     this.alert = el('div', 'hud-alert', '');
     this.danger = el('div', 'hud-danger', '');
     this.prompt = el('div', 'hud-prompt', '');
     const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1 2 3 store');
-    root.append(this.danger, name, this.clock, this.patience, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
+    root.append(this.danger, name, this.clock, this.patience, this.wallet, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
     for (const o of level.objects) {
       if (o.type !== 'shelf' || !o.label) continue;
       for (const id of o.stock) if (isBulky(id) && !this.locations.has(id)) this.locations.set(id, o.label);
@@ -71,6 +85,7 @@ export class Hud {
   reset(world: World): void {
     this.timers.forEach((t) => clearTimeout(t));
     this.timers = [];
+    this.nextReady = false;
     this.zone.style.visibility = 'hidden';
     this.results.style.display = 'none';
     this.count.innerHTML = '';
@@ -80,6 +95,7 @@ export class Hud {
     this.danger.classList.remove('on');
     this.shownBasketSize = -1;
     this.shownStrikes = -1;
+    this.shownMoney = NaN;
     this.shownPrompt = '';
     this.prompt.classList.remove('show');
     this.flash = undefined;
@@ -98,19 +114,21 @@ export class Hud {
       const icon = el('div', 'icon', '');
       const url = this.icons.get(id);
       if (url) icon.style.backgroundImage = `url(${url})`;
-      tile.append(icon, el('div', 'name', id), el('div', 'sub', this.subtitle(id)));
+      tile.append(icon, el('div', 'name', id), el('div', 'sub', this.subtitle(id)), el('div', 'price', formatPrice(priceOf(id))));
       if (isBulky(id)) tile.classList.add('bulky');
       items.append(tile);
     }
-    const rules = [`Grab only what's on the list: anything else costs +${PENALTY_TUNING.extra} s at checkout.`];
+    const rules = Number.isFinite(world.budget)
+      ? [`Budget ${formatPrice(world.budget)}: your list costs ${formatPrice(totalPrice(world.shoppingList))}, so there's room for a few extras. Blow it all and you'll have to put something back before you can afford what you need.`]
+      : [];
     if (world.shoppingList.some(isBulky)) {
-      rules.push(`Flat-packs are too big to carry: grab a cart (Space). Carts don't fit through secret passages, and anything you smash costs +${PENALTY_TUNING.broken} s.`);
+      rules.push(`Flat-packs are too big to carry: grab a cart (${this.touch ? 'cart button' : 'Space'}). Carts don't fit through secret passages, and anything you smash costs +${PENALTY_TUNING.broken} s.`);
     }
     card.append(
       items,
       ...rules.map((r) => el('div', 'rules', r)),
       el('div', 'meta', `par ${formatTime(this.level.parTime, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
-      el('div', 'hint', 'Press Space or start moving'),
+      el('div', 'hint', this.touch ? 'Tap anywhere to start' : 'Press Space or start moving'),
     );
     this.intro.append(card);
     this.intro.style.display = '';
@@ -147,6 +165,14 @@ export class Hud {
       this.shownBasketSize = world.basket.length;
       this.renderList(world);
     }
+    const money = moneyLeft(world);
+    if (money !== this.shownMoney) {
+      const spentMore = money < this.shownMoney;
+      const first = Number.isNaN(this.shownMoney);
+      this.shownMoney = money;
+      this.renderWallet(world, money);
+      if (!first && spentMore) pop(this.wallet);
+    }
     if (world.complaints.strikes !== this.shownStrikes) {
       this.shownStrikes = world.complaints.strikes;
       this.renderPatience(world.complaints.strikes);
@@ -169,6 +195,17 @@ export class Hud {
     return where ? `${kind} · rack ${where}` : kind;
   }
 
+  /** Dollars left out of the budget; red once it's nearly gone. */
+  private renderWallet(world: World, left: number): void {
+    this.wallet.style.display = Number.isFinite(world.budget) ? '' : 'none';
+    if (!Number.isFinite(world.budget)) return;
+    this.wallet.innerHTML = '';
+    // Tight: less than the cheapest thing you still need would leave you, or under 10% of the budget.
+    const needed = totalPrice(missingItems(world.shoppingList, world.basket));
+    this.wallet.classList.toggle('tight', left - needed < world.budget * 0.05);
+    this.wallet.append(el('span', 'label', 'Budget'), el('span', 'left', formatPrice(left)), el('span', 'of', `of ${formatPrice(world.budget)}`));
+  }
+
   /** Pips that fill red with each strike; a complaint once they're full. */
   private renderPatience(strikes: number): void {
     const limit = STAFF_TUNING.strikesForComplaint;
@@ -181,8 +218,8 @@ export class Hud {
     if (strikes > limit) this.patience.append(el('span', 'more', `+${strikes - limit}`));
   }
 
-  /** Big banner across the top: complaints and staff sightings. */
-  private showAlert(text: string, tone: 'bad' | 'calm'): void {
+  /** Big banner across the top: complaints, warnings and staff sightings. */
+  private showAlert(text: string, tone: 'bad' | 'calm' | 'warn'): void {
     this.alert.textContent = text;
     this.alert.className = `hud-alert show ${tone}`;
     clearTimeout(this.alertTimer);
@@ -192,20 +229,39 @@ export class Hud {
   onEvent(e: SimEvent, world: World, record?: RunRecord): void {
     switch (e.type) {
       case 'zoneEntered':
-        this.zone.textContent = this.level.zoneDefs[e.zoneId]?.name ?? e.zoneId;
+        {
+          const def = this.level.zoneDefs[e.zoneId];
+          this.zone.textContent = def?.name ?? e.zoneId;
+          if (def?.icon) {
+            const img = document.createElement('img');
+            img.className = 'icon';
+            img.alt = '';
+            img.src = deptIconUrl(def.icon, '#2b2d42');
+            this.zone.prepend(img);
+          }
+        }
         this.zone.style.visibility = 'visible';
         pop(this.zone);
         break;
       case 'itemPicked':
         this.flash = e.itemId;
         this.showToast(
-          e.onList ? `Got ${e.itemId}!` : `Oops, ${e.itemId} isn't on your list (+${PENALTY_TUNING.extra} s at checkout)`,
+          e.onList ? `Got ${e.itemId}!` : `Oops, ${e.itemId} isn't on your list (−${formatPrice(priceOf(e.itemId))})`,
           e.onList ? 'good' : 'bad',
         );
-        if (!e.onList) pop(this.clock);
         break;
       case 'itemReturned':
-        this.showToast(`Put ${e.itemId} back. No charge!`, 'good');
+        this.showToast(`Put ${e.itemId} back: ${formatPrice(priceOf(e.itemId))} refunded`, 'good');
+        break;
+      case 'overBudget':
+        this.showToast(
+          e.onList
+            ? `Can't afford ${e.itemId} (${formatPrice(e.price)})! Put an extra back on its display.`
+            : `Over budget: ${e.itemId} costs ${formatPrice(e.price)}, you have ${formatPrice(e.left)}`,
+          'bad',
+        );
+        this.wallet.classList.add('shake');
+        setTimeout(() => this.wallet.classList.remove('shake'), 400);
         break;
       case 'checkoutBlocked':
         this.showToast(e.leftInCart ? `Your cart's still back there! Missing: ${e.missing.join(', ')}` : `You still need: ${e.missing.join(', ')}`, 'bad');
@@ -218,14 +274,15 @@ export class Hud {
         pop(this.clock);
         break;
       case 'runFinished':
-        this.showResults(world, e.seconds, e.total, record);
-        break;
-      case 'swarm':
-        this.showToast(SWARM_LINES[world.tick % SWARM_LINES.length], 'bad');
+        this.showResults(world, e.seconds, e.total, e.spent, record);
         break;
       case 'strike':
-        if (e.strikes < e.limit) this.showToast(`${STRIKE_LINES[e.strikes % STRIKE_LINES.length]} (${e.limit - e.strikes} more and they'll complain)`, 'bad');
+        // What they say hovers over them (see the view); here, the patience meter reacts.
         pop(this.patience);
+        if (e.strikes === Math.min(PATIENCE_WARNING, e.limit - 1)) {
+          const left = e.limit - e.strikes;
+          this.showAlert(`Careful! Bump ${left} more ${left === 1 ? 'person' : 'people'} and someone will complain.`, 'warn');
+        }
         break;
       case 'complaint':
         this.showAlert(e.staff === 1 ? 'Someone complained! Staff are coming to show you out.' : 'Another complaint! More staff on the floor.', 'bad');
@@ -271,7 +328,7 @@ export class Hud {
     }
   }
 
-  /** check · picture · name, with what it is underneath. */
+  /** check · picture · name (what it is underneath) · price. */
   private itemRow(id: string, cls: string, mark: string): HTMLDivElement {
     const row = el('div', `hud-list-row ${cls}`, '');
     const icon = el('div', 'icon', '');
@@ -280,7 +337,7 @@ export class Hud {
     const text = el('div', 'text', '');
     const sub = el('div', 'sub', this.subtitle(id));
     text.append(el('div', 'name', id), sub);
-    row.append(el('span', 'check', mark), icon, text);
+    row.append(el('span', 'check', mark), icon, text, el('span', 'price', formatPrice(priceOf(id))));
     return row;
   }
 
@@ -295,7 +352,7 @@ export class Hud {
    * Checkout: the receipt prints line by line (beep, beep), the total lands
    * (ka-ching), then the stars, then the personal best.
    */
-  private showResults(world: World, seconds: number, total: number, record?: RunRecord): void {
+  private showResults(world: World, seconds: number, total: number, spent: number, record?: RunRecord): void {
     const par = this.level.parTime;
     const diff = total - par;
     const stars = starsFor(total, par);
@@ -308,11 +365,21 @@ export class Hud {
     this.results.append(card);
     this.results.style.display = '';
 
-    const lines: [string, string, string][] = [['Time in store', formatTime(seconds), '']];
-    if (world.penalties.length === 0) lines.push(['No extras', 'Disciplined!', 'clean']);
-    for (const p of world.penalties) lines.push([`${p.reason === 'broken' ? 'Broken' : 'Extra'}: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty']);
+    // What you bought, with prices (extras in red), then the money, then the time.
+    const bought = itemsWithYou(world);
+    const extras = extraItems(world.shoppingList, bought);
+    const stillNeeded = [...world.shoppingList];
+    const lines: [string, string, string][] = bought.map((id) => {
+      const k = stillNeeded.indexOf(id);
+      if (k >= 0) stillNeeded.splice(k, 1);
+      return [id, formatPrice(priceOf(id)), k >= 0 ? '' : 'penalty'];
+    });
+    lines.push(['Spent', formatPrice(spent), 'subtotal']);
+    lines.push([extras.length ? 'Change' : 'Change · no extras!', formatPrice(world.budget - spent), extras.length ? '' : 'clean']);
+    lines.push(['Time in store', formatTime(seconds), 'subtotal']);
+    for (const p of world.penalties) lines.push([`Broken: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty']);
 
-    const STEP = 320;
+    const STEP = 200;
     let t = 350;
     for (const [label, value, cls] of lines) {
       this.later(t, () => {
@@ -325,7 +392,7 @@ export class Hud {
     }
     this.later(t, () => {
       const row = el('div', 'receipt-row total', '');
-      row.append(el('span', '', 'Total'), el('span', '', formatTime(total)));
+      row.append(el('span', '', 'Total time'), el('span', '', formatTime(total)));
       receipt.append(row);
       card.querySelector('.title')!.textContent = diff <= 0 ? 'Under par!' : 'Klart!';
       card.append(
@@ -354,7 +421,11 @@ export class Hud {
       } else if (record?.previous !== undefined) {
         card.append(el('div', 'best', `Your best: ${formatTime(record.previous)}`));
       }
-      card.append(el('div', 'again', 'Press R to go again'));
+      if (this.next) {
+        card.append(el('div', 'next', `${this.touch ? 'Tap' : 'Press Enter'} to head on to ${this.next.name} →`));
+        this.nextReady = true;
+      }
+      card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
     });
   }
 
@@ -371,7 +442,7 @@ export class Hud {
     );
     this.results.append(card);
     this.results.style.display = '';
-    this.later(700, () => card.append(el('div', 'again', 'Press R to try again (gently this time)')));
+    this.later(700, () => card.append(el('div', 'again', `${this.touch ? 'Tap ↻' : 'Press R'} to try again (gently this time)`)));
   }
 
   private later(ms: number, fn: () => void): void {
@@ -379,8 +450,6 @@ export class Hud {
   }
 }
 
-const STRIKE_LINES = ['Ow!', 'Watch it!', 'Rude!', 'Hey, I was looking at that!', 'Excuse me?!', 'Unbelievable.'];
-const SWARM_LINES = ['Hey! Watch the kids!', 'Excuse YOU!', 'Are you okay, sweetie?', 'Some people!'];
 
 export function formatTime(seconds: number, tenths = true): string {
   const m = Math.floor(seconds / 60);

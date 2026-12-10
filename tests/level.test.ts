@@ -1,5 +1,7 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { LevelError, parseLevel } from '../src/level/loader';
+import { LevelError, floorItemsWithoutDisplay, parseLevel } from '../src/level/loader';
+import type { LevelData } from '../src/level/schema';
+import { formatPrice, suggestedBudget, totalPrice } from '../src/level/catalog';
 import store01 from '../src/level/levels/store-01.json';
 import { Dir, Tile, flowAt, tileAt, zoneAt } from '../src/sim/grid';
 import { makeLevel, parse } from './helpers';
@@ -41,5 +43,50 @@ describe('parseLevel', () => {
     expect(zoneAt(grid, 1, 1)).toBe('L');
     expect(zoneAt(grid, 1, 20)).toBe('K');
     expect(data.zoneDefs.K.name).toBe('Kök');
+  });
+});
+
+describe('budget', () => {
+  const ROOM = ['#######', '#.....#', '#P....E', '#.....#', '#######'];
+  const stocked = (shoppingList: string[], budget?: number) =>
+    makeLevel(ROOM, { shoppingList, budget, objects: shoppingList.map((item, i) => ({ type: 'floorItem' as const, x: 3 + i, y: 2, item })) });
+  it('defaults to twice the list total, rounded up', () => {
+    const list = ['SKRÅLLA', 'BLÖRKA']; // 39 + 249 = 288 → 576 → 600
+    expect(totalPrice(list)).toBe(288);
+    expect(parseLevel(stocked(list)).budget).toBe(600);
+    expect(suggestedBudget(['SOFFMULL'])).toBe(10000); // 4995 × 2 = 9990
+  });
+
+  it('rejects a set budget that cannot cover the list', () => {
+    expect(() => parseLevel(stocked(['BLÖRKA'], 100))).toThrow(LevelError);
+    expect(parseLevel(stocked(['BLÖRKA'], 300)).budget).toBe(300);
+  });
+
+  it('formats prices in dollars', () => {
+    expect(formatPrice(39)).toBe('$39');
+    expect(formatPrice(4995)).toBe('$4,995');
+  });
+});
+
+describe('shipped stores', () => {
+  const levels = Object.entries(import.meta.glob<LevelData>('../src/level/levels/*.json', { eager: true, import: 'default' }));
+  it.each(levels)('%s: every floor item is also sold on a display, to return it to', (_, data) => {
+    expect(floorItemsWithoutDisplay(parseLevel(data))).toEqual([]);
+  });
+
+  it.each(levels)('%s: double doors in (closed, by the spawn) and out (two exit tiles side by side)', (_, data) => {
+    const level = parseLevel(data);
+    expect(level.entrances).toHaveLength(2);
+    const spawn = level.playerSpawn;
+    expect(Math.min(...level.entrances.map((e) => Math.hypot(e.col + 0.5 - spawn.x, e.row + 0.5 - spawn.y)))).toBeLessThan(3);
+    const exits = data.tiles.flatMap((row, r) => [...row].flatMap((ch, c) => (ch === 'E' ? [[c, r]] : [])));
+    expect(exits).toHaveLength(2);
+    expect(Math.abs(exits[0][0] - exits[1][0]) + Math.abs(exits[0][1] - exits[1][1])).toBe(1);
+  });
+
+  it('rejects a list with the same item twice: you only carry one of each', () => {
+    const tiles = ['#######', '#.....#', '#P....E', '#.....#', '#######'];
+    const objects = [3, 4].map((x) => ({ type: 'floorItem' as const, x, y: 2, item: 'BLÖRKA' }));
+    expect(() => parseLevel(makeLevel(tiles, { shoppingList: ['BLÖRKA', 'BLÖRKA'], objects }))).toThrow(/more than once/);
   });
 });

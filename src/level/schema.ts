@@ -18,7 +18,12 @@ export interface ZoneDef {
    * n | s | e | w: that way.
    */
   singleAisle?: boolean | 'n' | 's' | 'e' | 'w';
+  /** Pictogram next to the department's name on its signs: sofa, bed, pot, boxes. */
+  icon?: DeptIcon;
 }
+
+export type DeptIcon = 'living' | 'bedroom' | 'kitchen' | 'warehouse';
+export const DEPT_ICONS: readonly DeptIcon[] = ['living', 'bedroom', 'kitchen', 'warehouse'];
 
 export type LevelObject =
   /**
@@ -53,6 +58,10 @@ export interface LevelData {
   shoppingList: string[];
   /** Seconds. */
   parTime: number;
+  /** Dollars to spend. Default: twice the list's total (see suggestedBudget). Must cover the list. */
+  budget?: number;
+  /** Id of the store the exit leads to (signposted over the exit; offered after checkout). */
+  next?: string;
 }
 
 /**
@@ -60,8 +69,9 @@ export interface LevelData {
  *   >  <  ^  v       one-way floor arrow (walkable)
  *   s  secret passage (walkable, disguised)
  *   d  decoy: looks exactly like a secret passage, but solid
- *   P  player spawn  E  exit
+ *   P  player spawn  E  exit (make it two tiles wide: double doors)
+ *   N  entrance doors: solid wall with closed double doors on its face, by the spawn
  */
-export const TILE_LEGEND = '#.=><^vsdPE';
+export const TILE_LEGEND = '#.=><^vsdPEN';
 export const PALETTES: readonly ZonePalette[] = ['warm', 'cool', 'fresh', 'sunny', 'neutral'];
 export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'floorItem', 'prop', 'disguise', 'cart'];

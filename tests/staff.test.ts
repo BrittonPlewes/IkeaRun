@@ -71,6 +71,11 @@ describe('complaints', () => {
     expect(w.complaints.strikes).toBe(3);
   });
 
+  it('each strike says who was bumped, so their remark can hover over them', () => {
+    const events = complain(world(U), 3, 4);
+    expect(events.filter((e) => e.type === 'strike').map((e) => e.type === 'strike' && e.npc)).toEqual([4, 5, 6]);
+  });
+
   it('a sprint into a crowd counts', () => {
     const w = world(['##########', '#P.......#', '#........E', '##########'], [{ type: 'npcGroup', x: 5, y: 1, count: 3, speed: 0.5 }]);
     run(w, { moveX: 1, moveY: 0 }, 1.5);

@@ -2,6 +2,7 @@ import { Sfx } from './audio/sfx';
 import { startLoop } from './game/loop';
 import { toWorldInput } from './input/camera-relative';
 import { Keyboard, MOVE_KEYS } from './input/keyboard';
+import { TouchControls, isTouchDevice } from './input/touch';
 import { LevelError, parseLevel, type ParsedLevel } from './level/loader';
 import store01 from './level/levels/store-01.json';
 import store02 from './level/levels/store-02.json';
@@ -11,17 +12,22 @@ import { renderItemThumbnails } from './render/thumbnails';
 import { GameView } from './render/view';
 import type { SimEvent } from './sim/events';
 import { createExploration, updateExploration } from './sim/explore';
-import { heldCart } from './sim/cart';
+import { grabbableCart, heldCart } from './sim/cart';
 import { SIM_DT, createWorld, startRun, stepWorld, type World } from './sim/world';
 import { Minimap } from './ui/minimap';
 import { Hud, type RunRecord } from './ui/hud';
+import { TitleScreen } from './ui/title';
 import { loadBest, recordRun } from './ui/records';
 
 /** Number keys pick a store; the choice lives in the URL so a reload keeps it. */
 const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02, 'store-03': store03 };
 const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02', Digit3: 'store-03' };
-const requested = new URLSearchParams(location.search).get('level') ?? 'store-02';
-const levelId = requested in LEVELS ? requested : 'store-02';
+const requested = new URLSearchParams(location.search).get('level') ?? 'store-01';
+const levelId = requested in LEVELS ? requested : 'store-01';
+/** The store this one's exit leads to, if any. */
+const nextId = (LEVELS[levelId] as { next?: string }).next;
+const next = nextId && nextId in LEVELS ? { id: nextId, name: (LEVELS[nextId] as { name: string }).name } : undefined;
+const TITLE_SEEN = 'ikearun.titleSeen';
 
 /** Freeze the sim for a moment on hard shoves, so they land. */
 const HITSTOP = { minStrength: 3, base: 0.03, perStrength: 0.012, max: 0.09 } as const;
@@ -42,6 +48,7 @@ const newWorld = (level: ParsedLevel): World =>
     floorItems: level.floorItems,
     carts: level.carts,
     exitFlow: level.exitFlow,
+    budget: level.budget,
   });
 
 try {
@@ -49,31 +56,54 @@ try {
   const keyboard = new Keyboard(window);
   const sfx = new Sfx();
   window.addEventListener('keydown', () => sfx.unlock());
+  window.addEventListener('pointerdown', () => sfx.unlock());
+  // On phones and tablets: a floating joystick and on-screen buttons.
+  const touch = isTouchDevice()
+    ? new TouchControls(
+        Object.keys(LEVELS).map((id, i) => ({ id, label: String(i + 1) })),
+        levelId,
+        (id) => (location.search = `?level=${id}`),
+      )
+    : undefined;
+  touch?.setMuted(sfx.isMuted);
   const thumbnails = renderItemThumbnails(Object.keys(CATALOG), 160);
-  const view = new GameView(app, level, thumbnails);
+  const view = new GameView(app, level, thumbnails, next?.name);
   const hud = new Hud(hudRoot, level.data, thumbnails, sfx);
+  hud.touch = touch !== undefined;
+  hud.next = next;
   // The map remembers what you've explored across restarts.
   const exploration = createExploration(level.grid);
-  const minimap = new Minimap(hudRoot, level.grid, level.data);
+  // No overhead map on phones: the screen's too small and it clutters the view.
+  const minimap = touch ? undefined : new Minimap(hudRoot, level.grid, level.data);
   let world = newWorld(level);
-  /** intro: list on screen, waiting for a key. countdown: 3-2-1. play: the run (and its results). */
-  let mode: 'intro' | 'countdown' | 'play' = 'intro';
+  /** title: touch-only controls demo, first load only. intro: list on screen, waiting for a key. countdown: 3-2-1. play: the run (and its results). */
+  let mode: 'title' | 'intro' | 'countdown' | 'play' = 'intro';
+  let title: TitleScreen | undefined;
   let goNow = false;
   let hitstop = 0;
   let stride = 0;
   let footAlt = false;
 
   const restart = () => {
+    title?.dismiss();
+    title = undefined;
     world = newWorld(level);
     view.resetRun(world);
     hud.reset(world);
     hud.showIntro(world, loadBest(levelId));
     keyboard.clearPresses();
+    touch?.clearPresses();
     mode = 'intro';
     goNow = false;
     hitstop = 0;
   };
   restart();
+  // On a phone, show how the controls work before the first shopping list (once per visit).
+  if (touch && !sessionStorage.getItem(TITLE_SEEN)) {
+    sessionStorage.setItem(TITLE_SEEN, '1');
+    title = new TitleScreen(hudRoot, level.data.name);
+    mode = 'title';
+  }
 
   const playSound = (e: SimEvent) => {
     switch (e.type) {
@@ -133,15 +163,29 @@ try {
   startLoop(
     {
       step(dt) {
-        if (keyboard.consumePress('KeyR')) restart();
-        if (keyboard.consumePress('KeyM')) minimap.cycleSize();
-        if (keyboard.consumePress('KeyN')) sfx.toggleMute();
+        if (keyboard.consumePress('KeyR') || touch?.consume('restart')) restart();
+        if (keyboard.consumePress('KeyM')) minimap?.cycleSize();
+        if (keyboard.consumePress('KeyN') || touch?.consume('sound')) {
+          const muted = sfx.toggleMute();
+          touch?.setMuted(muted);
+        }
         for (const [code, id] of Object.entries(LEVEL_KEYS)) {
           if (keyboard.consumePress(code) && id !== levelId) location.search = `?level=${id}`;
         }
-        if (mode === 'intro' && keyboard.consumeAny(['Space', 'Enter', ...MOVE_KEYS])) {
+        const tapped = touch?.consume('start') ?? false;
+        if (mode === 'title') {
+          if (tapped || keyboard.consumeAny(['Space', 'Enter'])) {
+            title?.dismiss();
+            title = undefined;
+            mode = 'intro';
+            touch?.clearPresses();
+          }
+        } else if (mode === 'intro' && (keyboard.consumeAny(['Space', 'Enter', ...MOVE_KEYS]) || tapped)) {
           mode = 'countdown';
           hud.startCountdown(() => (goNow = true));
+        } else if (next && hud.nextReady && (tapped || keyboard.consumeAny(['Space', 'Enter']))) {
+          // Checked out: through the exit to the next store.
+          location.search = `?level=${next.id}`;
         }
         if (hitstop > 0) {
           hitstop -= dt;
@@ -149,10 +193,15 @@ try {
         }
 
         // Before "go", hold still (the world stays 'ready', so the crowd waits too).
-        const move = mode === 'play' ? keyboard.move() : { forward: 0, right: 0 };
-        const grab = mode === 'play' && keyboard.consumePress('Space');
-        // Pushing a cart, the keys drive it in cart-space (up pushes, left/right turn) rather than screen-space.
-        const drive = { forward: Math.sign(move.forward), turn: Math.sign(move.right) };
+        // The joystick wins while a thumb is on it; otherwise the keys.
+        const keys = keyboard.move();
+        const stick = touch?.move();
+        const usingStick = stick !== undefined && (stick.forward !== 0 || stick.right !== 0);
+        const move = mode !== 'play' ? { forward: 0, right: 0 } : usingStick ? stick : keys;
+        const grab = mode === 'play' && (keyboard.consumePress('Space') || (touch?.consume('grab') ?? false));
+        // Pushing a cart, keys drive it in cart-space (up pushes, left/right turn). The touch stick
+        // steers it toward where you point instead, just like walking (no `drive`).
+        const drive = usingStick ? undefined : { forward: Math.sign(move.forward), turn: Math.sign(move.right) };
         stepWorld(world, { ...toWorldInput(move, view.cameraYaw), drive, grab }, dt);
         if (goNow) {
           goNow = false;
@@ -186,9 +235,10 @@ try {
         }
       },
       render(alpha) {
+        touch?.setCart(world.phase === 'finished' || mode !== 'play' ? 'hidden' : heldCart(world) ? 'release' : grabbableCart(world) >= 0 ? 'grab' : 'hidden');
         view.render(world, alpha);
         hud.update(world);
-        minimap.draw(world, exploration, view.cameraYaw);
+        minimap?.draw(world, exploration, view.cameraYaw);
       },
     },
     SIM_DT,
