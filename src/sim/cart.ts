@@ -23,12 +23,12 @@ export const CART_TUNING = {
   mass: 1.4,
   /** Each bulky box adds this much: a loaded cart is harder to stop. */
   massPerBulky: 0.5,
-  /** Tiles/s flat out (on foot: 5.5). */
-  maxSpeed: 6.2,
+  /** Tiles/s flat out (on foot: 5.5): slower than walking, so it stays controllable on a phone. */
+  maxSpeed: 4.1,
   /** Fraction of top speed when pulling backwards. */
   reverseSpeed: 0.35,
   /** tiles/s² of push with an empty cart. */
-  accel: 6,
+  accel: 4,
   /** Pulling against the direction of travel. */
   brake: 10,
   /** Coasting slowdown, tiles/s². */

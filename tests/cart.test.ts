@@ -76,13 +76,14 @@ describe('grabbing a cart', () => {
 });
 
 describe('pushing', () => {
-  it('builds speed slowly, but outruns you on a straight', () => {
+  it('builds speed slowly, and tops out a little under walking pace', () => {
     const w = world(HALL, [{ type: 'cart', x: 2, y: 2 }]);
     grab(w);
     run(w, east, 0.4);
     expect(speedOf(w)).toBeLessThan(PLAYER_TUNING.maxSpeed * 0.6);
     run(w, east, 2);
-    expect(speedOf(w)).toBeGreaterThan(PLAYER_TUNING.maxSpeed);
+    expect(speedOf(w)).toBeGreaterThan(CART_TUNING.maxSpeed * 0.95);
+    expect(speedOf(w)).toBeLessThan(PLAYER_TUNING.maxSpeed);
   });
 
   it('turns gradually rather than snapping round', () => {
@@ -187,7 +188,7 @@ describe('bulky items', () => {
     const w = world(RACK, [rack, { type: 'cart', x: 2, y: 2 }], ['HYLLSKRUV']);
     grab(w);
     // Push east along the rack row, nudging toward it.
-    run(w, { moveX: 1, moveY: -0.5 }, 1.2);
+    run(w, { moveX: 1, moveY: -0.5 }, 1.8);
     expect(w.basket).toContain('HYLLSKRUV');
     expect(w.carts[0].contents).toContain('HYLLSKRUV');
   });
