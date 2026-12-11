@@ -42,7 +42,7 @@ collect listed items, exit fast, avoid breaking/buying extras.
 - Physics: hand-rolled 2D (circles vs grid tiles), no physics library.
 - Shortcuts: disguised among ordinary set dressing (closets, doors, curtains). Plenty of decoys
   that lead nowhere, so a real shortcut isn't obvious unless you know it.
-- Sale day (store 4, Black Friday; level `sale` block): no list, countdown clock (3:00), everything
+- Sale day (store 4, Black Friday; level `sale` block): no list, countdown clock (1:00), everything
   50-90% off (one sale price per item), budget still applies. Everyone starts behind the starting line
   (`start` zone) and is frozen until go; carts are past it with no reserve. Be in a `finish` zone when
   time runs out or you get nothing; score = dollars saved. Shoppers are faster/heavier, grab stock off
