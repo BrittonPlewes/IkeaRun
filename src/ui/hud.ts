@@ -107,7 +107,8 @@ export class Hud {
     this.shownPrompt = '';
     this.prompt.classList.remove('show');
     this.flash = undefined;
-    this.warned = this.ticked = Infinity;
+    this.ticked = Infinity;
+    this.warned = world.sale?.timeLimit ?? Infinity; // no "60 seconds left!" the moment a one-minute sale starts
     this.patience.style.display = world.sale ? 'none' : '';
     this.update(world);
   }

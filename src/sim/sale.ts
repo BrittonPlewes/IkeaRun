@@ -37,8 +37,9 @@ export const SALE_TUNING = {
   grabReach: 0.15,
   /** A group heads for the finish after this many grabs per member (plus two)... */
   grabsPerMember: 6,
-  /** ...or when the clock is down to this many seconds. */
+  /** ...or when the clock is down to this many seconds (or this share of a short sale's clock). */
   rushTime: 35,
+  rushShare: 0.35,
   /** They'll cross the floor for a cart. */
   cartRadius: 12,
   /** Holding an item against its display this long puts it back (so brushing past in the crush doesn't). */
@@ -129,5 +130,5 @@ export function shoppersGrab(world: World, dt: number): void {
 /** Has this group bought all it came for (or is the clock nearly out)? Then it heads for the finish. */
 export function doneShopping(world: World, groupIndex: number): boolean {
   const g = world.groups[groupIndex];
-  return timeLeft(world) < SALE_TUNING.rushTime || g.grabs >= g.members.length * SALE_TUNING.grabsPerMember + 2;
+  return timeLeft(world) < Math.min(SALE_TUNING.rushTime, (world.sale?.timeLimit ?? Infinity) * SALE_TUNING.rushShare) || g.grabs >= g.members.length * SALE_TUNING.grabsPerMember + 2;
 }

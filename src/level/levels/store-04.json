@@ -992,6 +992,6 @@
   "budget": 3000,
   "cartReserve": 0,
   "sale": {
-    "timeLimit": 180
+    "timeLimit": 60
   }
 }

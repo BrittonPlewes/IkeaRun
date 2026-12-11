@@ -55,7 +55,7 @@ sound and switch stores. Add `?touch=1` to the URL to try the phone controls on 
 1. **Opening Day**: living room, bedroom and kitchen, with only a few shoppers about, to learn the ropes.
 2. **The Showroom**: a bigger maze with more shortcuts and more people.
 3. **The Warehouse**: flat-packs, carts and racks, and shoppers pushing carts of their own.
-4. **Black Friday**: a sale. No list and a 3:00 countdown. Everything is 50–90% off; grab the
+4. **Black Friday**: a sale. No list and a 1:00 countdown. Everything is 50–90% off; grab the
    best deals your budget allows, then be past the finish line when time runs out (or go home
    with nothing). The score is how much you saved. Everyone starts behind the starting line and
    the carts are first come, first served. Shoppers are faster, shove harder and clear the

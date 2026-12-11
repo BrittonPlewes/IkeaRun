@@ -148,7 +148,7 @@ describe('store 4: Black Friday', () => {
   const level = parseLevel(store04 as LevelData);
 
   it('is a sale with no spare carts kept back, and more shoppers than carts', () => {
-    expect(level.sale?.timeLimit).toBe(180);
+    expect(level.sale?.timeLimit).toBe(60);
     expect(level.cartReserve).toBe(0);
     expect(level.npcGroups.every((g) => g.cart)).toBe(true);
     expect(level.npcGroups.length).toBeGreaterThan(level.carts.length);
