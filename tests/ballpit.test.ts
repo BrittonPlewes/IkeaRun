@@ -147,15 +147,18 @@ describe('the ball pit', () => {
 });
 
 describe('knowing when to grab', () => {
-  it('says so only when a kid is in reach, and they still are if they swim on a touch', () => {
+  it('says so only when a moving kid is in reach, and they still are if they swim on a touch', () => {
     const w = world();
     const [a, b] = w.pit!.kids;
     b.pos.x = 14.5; b.pos.y = 3.5;
     put(w, 7, 3.5);
+    a.vel.x = 2;
     a.pos.x = 7 + PIT_TUNING.reach + 0.1; a.pos.y = 3.5;
     expect(kidInReach(w)).toBe(false);
     a.pos.x = 7 + PIT_TUNING.reach - 0.05;
     expect(kidInReach(w)).toBe(true);
+    a.vel.x = 0; // lying low: no telling, but you can still try
+    expect(kidInReach(w)).toBe(false);
     a.pos.x += 0.2;
     grabKid(w);
     expect(a.state).not.toBe('swim');

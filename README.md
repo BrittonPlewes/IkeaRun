@@ -49,7 +49,8 @@ How far you drag sets your speed. With a cart it works the same way: point where
 and the cart swings round and rolls that way (pull straight back to brake and back up). A **Grab cart** / **Let go** button
 appears when a cart is in reach, and the buttons along the bottom restart, resize the map, toggle
 sound and switch stores. In the ball pit the
-joystick glows red when a kid is in reach: tap it to grab them. Add `?touch=1` to the URL to try the phone controls on a desktop.
+joystick glows red when a kid swims within reach. Tap it to grab; you can try any time, for the
+ones lying still. Add `?touch=1` to the URL to try the phone controls on a desktop.
 
 ### Stores
 

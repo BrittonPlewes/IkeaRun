@@ -37,6 +37,8 @@ export const PIT_TUNING = {
   reach: 0.95,
   /** Once you go for it you stretch this much further, so a kid who was in reach as you decided still is. */
   lunge: 0.25,
+  /** Slower than this (tiles/s), a kid hardly stirs the balls. */
+  stirSpeed: 0.5,
   /** Seconds between grabs, so you can't just rake the whole pit. */
   grabCooldown: 0.6,
   /** The wrong kid: held up this long, then they dive and dash off at this many times their speed. */
@@ -203,12 +205,15 @@ export function canGrabKid(world: World): boolean {
   return [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]].some(([dx, dy]) => inBalls(world.grid, pit, x + dx, y + dy));
 }
 
-/** Is there a kid under the balls within reach, and are you ready to grab? */
+/**
+ * Can you see there's a kid within reach, and are you ready to grab? One lying
+ * low doesn't count: the balls are still, so you'd have to guess.
+ */
 export function kidInReach(world: World): boolean {
   const pit = world.pit;
   if (!pit || pit.cooldown > 0 || !canGrabKid(world)) return false;
   const p = world.player.pos;
-  return pit.kids.some((k) => k.state === 'swim' && Math.hypot(k.pos.x - p.x, k.pos.y - p.y) <= PIT_TUNING.reach);
+  return pit.kids.some((k) => k.state === 'swim' && (Math.hypot(k.vel.x, k.vel.y) > PIT_TUNING.stirSpeed || k.nibble > 0) && Math.hypot(k.pos.x - p.x, k.pos.y - p.y) <= PIT_TUNING.reach);
 }
 
 /** Reach under the balls and pull up the nearest kid. */

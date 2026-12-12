@@ -14,7 +14,7 @@ import { renderItemThumbnails } from './render/thumbnails';
 import { GameView } from './render/view';
 import type { SimEvent } from './sim/events';
 import { createExploration, updateExploration } from './sim/explore';
-import { inBalls, kidInReach } from './sim/ballpit';
+import { canGrabKid, inBalls, kidInReach } from './sim/ballpit';
 import { grabbableCart, heldCart } from './sim/cart';
 import { SIM_DT, createWorld, startRun, stepWorld, type World } from './sim/world';
 import { Minimap } from './ui/minimap';
@@ -267,7 +267,7 @@ try {
         }
       },
       render(alpha) {
-        touch?.setTapToGrab(mode === 'play' && kidInReach(world));
+        touch?.setTapToGrab(mode === 'play' && canGrabKid(world), mode === 'play' && kidInReach(world));
         touch?.setCart(world.phase === 'finished' || mode !== 'play' ? 'hidden' : heldCart(world) ? 'release' : grabbableCart(world) >= 0 ? 'grab' : 'hidden');
         view.render(world, alpha);
         hud.update(world);

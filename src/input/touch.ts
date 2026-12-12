@@ -46,9 +46,10 @@ export class TouchControls {
   private readonly cart: HTMLButtonElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly pressed = new Set<TouchAction>();
-  private stick: { id: number; ox: number; oy: number; x: number; y: number; since: number; travel: number; armed: boolean } | null = null;
-  /** Something's in reach: tapping the stick grabs it. */
-  private armed = false;
+  private stick: { id: number; ox: number; oy: number; x: number; y: number; since: number; travel: number } | null = null;
+  /** A tap (rather than a drag) means grab. */
+  private tappable = false;
+  private glowing = false;
   private cartState: CartButton = 'hidden';
 
   /** onStore: a store button was tapped (its level id). */
@@ -114,11 +115,12 @@ export class TouchControls {
     if (state !== 'hidden') this.cart.textContent = state === 'grab' ? 'Grab cart' : 'Let go';
   }
 
-  /** The stick glows red while a tap on it would grab something. */
-  setTapToGrab(on: boolean): void {
-    if (on === this.armed) return;
-    this.armed = on;
-    this.base.classList.toggle('armed', on);
+  /** tappable: a tap makes a grab, hit or miss. glow: light the stick red, there's something to grab. */
+  setTapToGrab(tappable: boolean, glow: boolean): void {
+    this.tappable = tappable;
+    if (glow === this.glowing) return;
+    this.glowing = glow;
+    this.base.classList.toggle('armed', glow);
   }
 
   setMuted(muted: boolean): void {
@@ -134,7 +136,7 @@ export class TouchControls {
     } catch {
       // Some browsers refuse capture for synthetic or already-ended pointers; moves still arrive on the pad.
     }
-    this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, since: performance.now(), travel: 0, armed: this.armed };
+    this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, since: performance.now(), travel: 0 };
     this.base.classList.remove('home');
     this.base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     this.knob.style.transform = '';
@@ -157,8 +159,7 @@ export class TouchControls {
   private up(e: PointerEvent): void {
     const s = this.stick;
     if (!s || e.pointerId !== s.id) return;
-    // Glowing when the thumb came down is enough: it may have gone out by the time it lifts.
-    if (e.type === 'pointerup' && (s.armed || this.armed) && isTap(performance.now() - s.since, s.travel)) this.pressed.add('grab');
+    if (e.type === 'pointerup' && this.tappable && isTap(performance.now() - s.since, s.travel)) this.pressed.add('grab');
     this.stick = null;
     this.base.style.transform = '';
     this.knob.style.transform = '';

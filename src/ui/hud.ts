@@ -165,7 +165,7 @@ export class Hud {
     card.append(
       el('div', 'store', this.level.name),
       el('div', 'title', `Time to go home, ${name}!`),
-      el('div', 'rules', `Shopping's done. ${name} is somewhere in the ball pit with ${pit.families.length} other kids. You can't see them, only the balls moving. Wade in, grab one (${this.touch ? 'tap the stick when it glows red' : 'Space'}), and carry ${name} out to the exit.`),
+      el('div', 'rules', `Shopping's done. ${name} is somewhere in the ball pit with ${pit.families.length} other kids. You can't see them, only the balls moving. Wade in, grab one (${this.touch ? 'tap the stick; it glows red when one swims by' : 'Space'}), and carry ${name} out to the exit.`),
       el('div', 'rules', `Grab the same wrong kid ${pit.angerLimit === 2 ? 'twice' : `${pit.angerLimit} times`} and their parent calls the staff. Parents keep their eyes on their own kid; nobody is watching yours.`),
       el('div', 'rules', 'Or lure them with food from the kiosk: every kid nearby smells meatballs, a cinnamon bun only draws the closest. Grab them before they eat it!'),
       el('div', 'meta', `par ${formatTime(this.level.parTime ?? 0, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
