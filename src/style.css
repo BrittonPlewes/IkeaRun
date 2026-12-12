@@ -264,11 +264,11 @@ body.is-touch { overscroll-behavior: none; -webkit-user-select: none; user-selec
 .touch-stick.armed .touch-knob { background: #ff3b5f; animation: tapme 0.5s ease-in-out infinite alternate; }
 @keyframes tapme { to { scale: 1.18; } }
 .touch-tap {
-  position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); white-space: nowrap;
-  padding: 6px 14px; border-radius: 999px; background: #d62246; color: #fff; font-weight: 900; font-size: 16px;
+  position: absolute; left: 50%; top: 62%; transform: translateX(-50%); white-space: nowrap;
+  padding: 8px 18px; border-radius: 999px; background: #d62246; color: #fff; font-weight: 900; font-size: 20px;
   box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); opacity: 0; transition: opacity 0.12s;
 }
-.touch-stick.armed .touch-tap { opacity: 1; }
+.touch-tap.show { opacity: 1; }
 .touch-ui { position: fixed; inset: 0; pointer-events: none; }
 .touch-ui button {
   pointer-events: auto; touch-action: none; font: inherit; font-weight: 900; color: var(--ink);

@@ -28,6 +28,10 @@ export const PIT_LOOK = {
   /** Balls pile up this high over a kid at full speed, within this radius. */
   kidLift: 0.58,
   kidRadius: 0.95,
+  /** Now and then a swimmer's head pops up: how high (feet), for how long, and seconds between (min, spread). */
+  peekY: 0.14,
+  peekTime: 1.1,
+  peekGap: [4, 7],
   /** Around someone wading. */
   wadeLift: 0.2,
   wadeRadius: 0.8,
@@ -71,7 +75,7 @@ export class BallpitView {
   /** Ball indices by tile. */
   private readonly byTile = new Map<number, number[]>();
   private readonly awake = new Set<number>();
-  private kids: { mesh: THREE.Group; yaw: number; y: number; hoist: number; from: THREE.Vector3 }[] = [];
+  private kids: { mesh: THREE.Group; yaw: number; y: number; hoist: number; from: THREE.Vector3; nextPeek: number; peek: number; body: THREE.Mesh; shirt: THREE.Material }[] = [];
   /** Yours, held up, while you've got your kid. */
   private readonly arms = buildArms();
   private readonly heart = heartSprite();
@@ -142,8 +146,9 @@ export class BallpitView {
       // Yours dresses like you.
       const mesh = buildNpc(k.look, k.radius, 'child', k.family < 0 ? COLORS.playerBody : undefined);
       mesh.visible = false;
+      const body = mesh.children[0].children[0] as THREE.Mesh;
       this.kidGroup.add(mesh);
-      return { mesh, yaw: -k.facing, y: -1, hoist: 0, from: new THREE.Vector3() };
+      return { mesh, yaw: -k.facing, y: -1, hoist: 0, from: new THREE.Vector3(), nextPeek: Math.random() * (PIT_LOOK.peekGap[0] + PIT_LOOK.peekGap[1]), peek: 0, body, shirt: body.material as THREE.Material };
     });
     this.root.add(this.kidGroup);
     this.moods.forEach((m) => this.dropMood(m.sprite));
@@ -191,7 +196,7 @@ export class BallpitView {
     });
   }
 
-  /** Only kids you've pulled up are ever visible. */
+  /** Kids are out of sight unless you've pulled them up, or they pop up for a look round. */
   private poseKids(pit: Pit, player: THREE.Object3D, alpha: number, dt: number, time: number): void {
     const pose = player.children[0];
     if (this.arms.parent !== pose) pose.add(this.arms);
@@ -199,6 +204,8 @@ export class BallpitView {
     pit.kids.forEach((k, i) => {
       const v = this.kids[i];
       if (!v) return;
+      // All alike in the balls, or the shirt would say who's yours before you've grabbed them.
+      v.body.material = k.state === 'swim' ? this.plainShirt : v.shirt;
       if (k.state === 'mine') {
         // Up over your head for all to see, lying across your hands and wriggling happily.
         if (v.hoist === 0) v.from.set(v.mesh.position.x, Math.max(v.y, -0.5), v.mesh.position.z);
@@ -218,8 +225,15 @@ export class BallpitView {
       }
       const x = k.prevPos.x + (k.pos.x - k.prevPos.x) * alpha;
       const z = k.prevPos.y + (k.pos.y - k.prevPos.y) * alpha;
-      // Held up by the armpits, or back under.
-      const goal = k.state === 'up' ? 0.12 : -1.1;
+      // Up for a moment, only while swimming along: one lying low doesn't give itself away.
+      const swimming = k.state === 'swim' && k.hide === 0 && Math.hypot(k.vel.x, k.vel.y) > 0.5;
+      v.peek = swimming ? Math.max(0, v.peek - dt) : 0;
+      if (swimming && v.peek === 0 && (v.nextPeek -= dt) <= 0) {
+        v.peek = PIT_LOOK.peekTime;
+        v.nextPeek = PIT_LOOK.peekGap[0] + Math.random() * PIT_LOOK.peekGap[1];
+      }
+      // Held up by the armpits, head above the balls, or back under.
+      const goal = k.state === 'up' ? 0.12 : v.peek > 0 ? PIT_LOOK.peekY : -1.1;
       v.y += (goal - v.y) * (1 - Math.exp(-dt * 12));
       v.mesh.visible = v.y > -0.95;
       v.mesh.position.set(x, v.y, z);
@@ -234,12 +248,12 @@ export class BallpitView {
   private stir(world: World, pit: Pit, dt: number, time: number): void {
     const L = PIT_LOOK;
     const sources: Source[] = [];
-    pit.kids.forEach((k) => {
+    pit.kids.forEach((k, i) => {
       if (k.state === 'mine') return; // clear of the balls
       const speed = Math.hypot(k.vel.x, k.vel.y);
       // A kid at your food makes a commotion even while treading water.
       const stir = Math.max(Math.min(1.25, speed / 1.8), k.nibble > 0 ? 1.1 : 0);
-      if (k.state === 'swim') sources.push({ x: k.pos.x, z: k.pos.y, lift: L.kidLift * stir, radius: L.kidRadius, part: 0 });
+      if (k.state === 'swim') sources.push({ x: k.pos.x, z: k.pos.y, lift: L.kidLift * stir * (this.kids[i]?.peek > 0 ? 0.6 : 1), radius: L.kidRadius, part: this.kids[i]?.peek > 0 ? 0.3 : 0 });
       else sources.push({ x: k.pos.x, z: k.pos.y, lift: L.wadeLift, radius: L.wadeRadius, part: 0.4 });
     });
     for (const b of [world.player, ...world.staff]) {
@@ -294,6 +308,7 @@ export class BallpitView {
     this.uploaded();
   }
 
+  private readonly plainShirt = new THREE.MeshLambertMaterial({ color: 0xfffaf2 });
   private readonly held = new THREE.Vector3();
   private readonly color = new THREE.Color();
   private readonly m = new THREE.Matrix4();

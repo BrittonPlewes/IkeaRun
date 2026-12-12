@@ -43,6 +43,8 @@ export class TouchControls {
   private readonly ui: HTMLDivElement;
   private readonly base: HTMLDivElement;
   private readonly knob: HTMLDivElement;
+  /** "Tap to grab", mid-screen where no thumb covers it. */
+  private readonly tapLabel: HTMLDivElement;
   private readonly cart: HTMLButtonElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly pressed = new Set<TouchAction>();
@@ -62,9 +64,7 @@ export class TouchControls {
     // (and stay off the player and the list). A touch anywhere else still works: it floats there.
     this.base = div('touch-stick home');
     this.knob = div('touch-knob');
-    const label = div('touch-tap');
-    label.textContent = 'Tap to grab';
-    this.base.append(this.knob, label);
+    this.base.append(this.knob);
     this.pad.append(this.base);
     this.pad.addEventListener('pointerdown', (e) => this.down(e));
     this.pad.addEventListener('pointermove', (e) => this.moveTo(e));
@@ -84,7 +84,9 @@ export class TouchControls {
     this.cart = this.button('', 'Cart', () => this.pressed.add('grab'));
     this.cart.className = 'touch-cart';
     this.setCart('hidden');
-    this.ui.append(row, this.cart);
+    this.tapLabel = div('touch-tap');
+    this.tapLabel.textContent = 'Tap to grab';
+    this.ui.append(row, this.cart, this.tapLabel);
 
     // After the HUD in the page, so the buttons sit on top; the pad sits under the HUD (which ignores touches).
     const hud = document.getElementById('hud');
@@ -121,6 +123,7 @@ export class TouchControls {
     if (glow === this.glowing) return;
     this.glowing = glow;
     this.base.classList.toggle('armed', glow);
+    this.tapLabel.classList.toggle('show', glow);
   }
 
   setMuted(muted: boolean): void {

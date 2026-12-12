@@ -151,14 +151,14 @@ export function kiosk(p: Painter, extras: THREE.Group): void {
 export function kioskSign(p: Painter, extras: THREE.Group): void {
   p.box(0, 0, 0, 0.6, 0.1, 0.6, STEEL);
   p.box(0, 0.1, 0, 0.12, 1.5, 0.12, ROPE);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.16), new THREE.MeshBasicMaterial({ map: arrowTexture(), transparent: true, side: THREE.DoubleSide }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(3, 1.56), new THREE.MeshBasicMaterial({ map: arrowTexture(), transparent: true, side: THREE.DoubleSide }));
   board.rotation.x = -0.5;
-  put(p, extras, board, -0.1, 1.75, 0.1);
+  put(p, extras, board, -0.1, 1.85, 0.1);
   for (const [treat, x] of [['meatballs', -0.45], ['bun', 0.5]] as const) {
     const t = buildTreat(treat);
     t.scale.setScalar(1.7);
     t.rotation.x = 0.35;
-    put(p, extras, t, x, 2.35, -0.2);
+    put(p, extras, t, x, 2.65, -0.3);
   }
 }
 
@@ -187,10 +187,10 @@ export function buildTreat(treat: 'meatballs' | 'bun'): THREE.Group {
 function arrowTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1000;
-  canvas.height = 400;
+  canvas.height = 520;
   const ctx = canvas.getContext('2d')!;
   ctx.beginPath();
-  for (const [x, y] of [[20, 200], [230, 20], [230, 70], [980, 70], [980, 330], [230, 330], [230, 380]]) ctx.lineTo(x, y);
+  for (const [x, y] of [[20, 260], [230, 20], [230, 70], [980, 70], [980, 450], [230, 450], [230, 500]]) ctx.lineTo(x, y);
   ctx.closePath();
   ctx.lineJoin = 'round';
   ctx.lineWidth = 28;
@@ -206,6 +206,9 @@ function arrowTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#ffd166';
   ctx.font = "900 86px ui-rounded, 'Segoe UI', system-ui, sans-serif";
   ctx.fillText('& cinnamon buns', 580, 258, 740);
+  ctx.fillStyle = '#fffaf2';
+  ctx.font = "italic 900 84px ui-rounded, 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText('Kids can’t resist!', 580, 372, 740);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
