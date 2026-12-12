@@ -146,6 +146,25 @@ describe('the ball pit', () => {
   });
 });
 
+describe('lying low', () => {
+  it('once the balls settle they are somewhere else, and not next to you', () => {
+    const w = world();
+    const k = w.pit!.kids[0];
+    put(w, 5, 3.5);
+    k.pos.x = k.prevPos.x = 5.5; k.pos.y = k.prevPos.y = 3.5;
+    k.vel.x = k.vel.y = 0;
+    k.hide = PIT_TUNING.slipAfter + 0.3;
+    run(w, PIT_TUNING.slipAfter - 0.1);
+    expect(Math.hypot(k.pos.x - 5.5, k.pos.y - 3.5)).toBeLessThan(1); // quick, and you still get them
+    run(w, 0.15);
+    expect(Math.hypot(k.pos.x - 5.5, k.pos.y - 3.5)).toBeGreaterThan(PIT_TUNING.slipDistance - 1);
+    expect(inBalls(w.grid, w.pit!, k.pos.x, k.pos.y)).toBe(true);
+    expect(k.prevPos.x).toBeCloseTo(k.pos.x, 0); // no streak across the pit
+    run(w, 1);
+    expect(Math.hypot(k.vel.x, k.vel.y)).toBeGreaterThan(0.5); // and off they go again
+  });
+});
+
 describe('knowing when to grab', () => {
   it('says so only when a moving kid is in reach, and they still are if they swim on a touch', () => {
     const w = world();
@@ -193,7 +212,7 @@ describe('the kiosk', () => {
     put(w, 6.5, 3.5);
     a.pos.x = 9.5; a.pos.y = 3.5;
     b.pos.x = 14.5; b.pos.y = 3.5; // too far for a bun
-    b.hide = 60;
+    b.hide = b.still = 60; // staying put
     w.pit!.treat = 'bun';
     const events = run(w, 5);
     expect(events.filter((e) => e.type === 'treatStolen')).toHaveLength(1);

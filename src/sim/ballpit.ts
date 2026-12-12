@@ -27,7 +27,14 @@ export const PIT_TUNING = {
   kidAccel: 9,
   /** Chance per second of a kid lying low (the balls go still), and for how long. */
   hideChance: 0.16,
-  hideTime: [0.6, 2] as const,
+  hideTime: [1.3, 2.4] as const,
+  /**
+   * Once the balls over them have settled (this long after stopping), they're
+   * somewhere else: this far off, at least, and not right by you.
+   */
+  slipAfter: 0.9,
+  slipDistance: 6,
+  slipClear: 3,
   /** They pick somewhere this far away and swim there. */
   hop: [3, 10] as const,
   /** Their track snakes: size (radians) and speed (rad/s). */
@@ -99,6 +106,8 @@ export interface PitKid extends Body {
   target: Vec2;
   /** Seconds left lying low / dashing away. */
   hide: number;
+  /** Seconds spent lying low so far. */
+  still: number;
   dash: number;
   /** Seconds without getting anywhere. */
   stuck: number;
@@ -169,7 +178,7 @@ export function createPit(world: World, rules: PitRules): Pit {
     pit.kids.push({
       pos: vec(x, y), prevPos: vec(x, y), vel: vec(), radius: PIT_TUNING.kidRadius, mass: 0.5, facing: nextFloat(world.rng) * Math.PI * 2,
       name, family, state: 'swim', timer: 0, speed: range(world, KIND_TUNING.child.speed), target: vec(x, y),
-      hide: 0, dash: 0, stuck: 0, nibble: 0, shy: 0, phase: nextFloat(world.rng) * Math.PI * 2, look,
+      hide: 0, still: 0, dash: 0, stuck: 0, nibble: 0, shy: 0, phase: nextFloat(world.rng) * Math.PI * 2, look,
     });
     return pit.kids.length - 1;
   };
@@ -371,6 +380,9 @@ export function updateKids(world: World, dt: number): void {
       followScent(world, pit, k, field);
     }
     if (!lured && k.hide === 0 && k.dash === 0 && nextFloat(world.rng) < t.hideChance * dt) k.hide = range(world, t.hideTime);
+    const still = k.still;
+    k.still = k.hide > 0 ? still + dt : 0;
+    if (still < t.slipAfter && k.still >= t.slipAfter) slipAway(world, pit, k);
     if (!lured && (Math.hypot(k.target.x - k.pos.x, k.target.y - k.pos.y) < 0.4 || k.stuck > 0.5)) pickTarget(world, pit, k, false);
 
     let vx = 0;
@@ -402,6 +414,25 @@ export function updateKids(world: World, dt: number): void {
     const speed = Math.hypot(k.vel.x, k.vel.y);
     if (speed > 0.2) k.facing = Math.atan2(k.vel.y, k.vel.x);
     k.stuck = k.hide === 0 && speed < 0.4 ? k.stuck + dt : 0;
+  }
+}
+
+/** Unseen, to a random spot elsewhere in the pit; they surface there when they start moving again. */
+function slipAway(world: World, pit: Pit, k: PitKid): void {
+  const { width } = world.grid;
+  const p = world.player.pos;
+  for (let tries = 0; tries < 60; tries++) {
+    const i = Math.floor(nextFloat(world.rng) * pit.balls.length);
+    if (!pit.balls[i]) continue;
+    const x = (i % width) + 0.5;
+    const y = Math.floor(i / width) + 0.5;
+    if (Math.hypot(x - k.pos.x, y - k.pos.y) < PIT_TUNING.slipDistance || Math.hypot(x - p.x, y - p.y) < PIT_TUNING.slipClear) continue;
+    if (pit.kids.some((o) => o !== k && Math.hypot(x - o.pos.x, y - o.pos.y) < 1.5)) continue;
+    k.pos.x = k.prevPos.x = x;
+    k.pos.y = k.prevPos.y = y;
+    k.vel.x = k.vel.y = 0;
+    pickTarget(world, pit, k, false);
+    return;
   }
 }
 
