@@ -93,8 +93,8 @@ export const createComplaints = (): Complaints => ({ strikes: 0, lastByNpc: new 
 
 /** A hard bump on shopper `npc`. Counts as a strike unless it's too soon after the last one. */
 export function recordBump(world: World, npc: number): void {
-  // Sale day: everyone's shoving, nobody complains.
-  if (world.phase !== 'running' || world.sale) return;
+  // Sale day: everyone's shoving, nobody complains. Out in the parking lot there's nobody to complain to.
+  if (world.phase !== 'running' || world.sale || world.lot) return;
   const c = world.complaints;
   const t = STAFF_TUNING;
   const ticks = (s: number) => Math.round(s * 60);

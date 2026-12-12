@@ -353,5 +353,6 @@
   "parTime": 60,
   "ballpit": {
     "angerLimit": 2
-  }
+  },
+  "next": "store-06"
 }

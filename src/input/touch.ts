@@ -46,6 +46,8 @@ export class TouchControls {
   /** "Tap to grab", mid-screen where no thumb covers it. */
   private readonly tapLabel: HTMLDivElement;
   private readonly cart: HTMLButtonElement;
+  /** The car key, over the stick. */
+  private readonly fob: HTMLButtonElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly pressed = new Set<TouchAction>();
   private stick: { id: number; ox: number; oy: number; x: number; y: number; since: number; travel: number } | null = null;
@@ -86,7 +88,9 @@ export class TouchControls {
     this.setCart('hidden');
     this.tapLabel = div('touch-tap');
     this.tapLabel.textContent = 'Tap to grab';
-    this.ui.append(row, this.cart, this.tapLabel);
+    this.fob = this.button('Find car', 'Find my car', () => this.pressed.add('grab'));
+    this.fob.className = 'touch-fob';
+    this.ui.append(row, this.cart, this.fob, this.tapLabel);
 
     // After the HUD in the page, so the buttons sit on top; the pad sits under the HUD (which ignores touches).
     const hud = document.getElementById('hud');
@@ -124,6 +128,12 @@ export class TouchControls {
     this.glowing = glow;
     this.base.classList.toggle('armed', glow);
     this.tapLabel.classList.toggle('show', glow);
+  }
+
+  /** In the parking lot: the key fob's button. lit: it's blinking the car's lights. */
+  setFob(show: boolean, lit: boolean): void {
+    this.fob.classList.toggle('show', show);
+    this.fob.classList.toggle('lit', lit);
   }
 
   setMuted(muted: boolean): void {

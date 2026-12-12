@@ -2,7 +2,7 @@
 
 import type { DisguiseLook } from './props';
 
-export type ZonePalette = 'warm' | 'cool' | 'fresh' | 'sunny' | 'neutral';
+export type ZonePalette = 'warm' | 'cool' | 'fresh' | 'sunny' | 'neutral' | 'asphalt';
 
 export interface ZoneDef {
   name: string;
@@ -56,6 +56,25 @@ export interface BallpitDef {
   angerLimit?: number;
 }
 
+/**
+ * The parking lot: no shopping list. The player starts at the store's doors
+ * pushing a loaded cart (with their kid on top) and has to find their own car:
+ * a random one of the `car` objects, at least minDistance tiles away.
+ */
+export interface ParkingDef {
+  /** Flat-packs wedged in the basket: they make it heavy, and never fall off. */
+  load: string[];
+  /** Up to four things balanced on top. They slide off if you drive like a maniac (so does the kid). */
+  cargo: string[];
+  /** Default 22. */
+  minDistance?: number;
+  /**
+   * Cars driving about. x, y: the middles of the lanes, which run right across between the outermost
+   * ones and have to be clear 2 tiles either side.
+   */
+  traffic?: { cars: number; x: number[]; y: number[] };
+}
+
 export type LevelObject =
   /**
    * A stocked display on a shelving tile "=". display: pedestal | shelf | bin | floor;
@@ -78,6 +97,11 @@ export type LevelObject =
    * flat ones (rugs) on floor. facing: the side that faces the aisle (default s).
    */
   | { type: 'prop'; x: number; y: number; kind: string; w?: number; h?: number; facing?: string }
+  /**
+   * A parking bay, 2 wide and 3 long from (x, y) (the other way round facing e or w). facing: the way the nose points.
+   * car: someone's parked in it, on shelving tiles "="; bay: it's free, on open floor.
+   */
+  | { type: 'car' | 'bay'; x: number; y: number; facing?: string }
   /** Override the zone's disguise for one secret "s" or decoy "d" tile. */
   | { type: 'disguise'; x: number; y: number; look: string };
 
@@ -103,6 +127,8 @@ export interface LevelData {
   sale?: SaleDef;
   /** Makes this the ball pit. shoppingList must then be empty. */
   ballpit?: BallpitDef;
+  /** Makes this the parking lot. shoppingList must then be empty. */
+  parking?: ParkingDef;
 }
 
 /**
@@ -114,5 +140,5 @@ export interface LevelData {
  *   N  entrance doors: solid wall with closed double doors on its face, by the spawn
  */
 export const TILE_LEGEND = '#.=><^vsdPEN';
-export const PALETTES: readonly ZonePalette[] = ['warm', 'cool', 'fresh', 'sunny', 'neutral'];
-export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'floorItem', 'prop', 'disguise', 'cart'];
+export const PALETTES: readonly ZonePalette[] = ['warm', 'cool', 'fresh', 'sunny', 'neutral', 'asphalt'];
+export const OBJECT_TYPES: readonly LevelObject['type'][] = ['shelf', 'npcGroup', 'floorItem', 'prop', 'disguise', 'cart', 'car', 'bay'];

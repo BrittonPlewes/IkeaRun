@@ -1,4 +1,6 @@
 import { ANGER_LIMIT, KID_NAMES, ballTiles, type Counter, type PitRules } from '../sim/ballpit';
+import { MAX_CARGO, MIN_CAR_DISTANCE, carCentre, type LotRules, type ParkedCar } from '../sim/parking';
+import { LANE_HALF } from '../sim/traffic';
 import { computeAisleField } from '../sim/aisle';
 import { isNpcKind, type NpcGroupDef } from '../sim/crowd';
 import { CART_TUNING, type CartDef } from '../sim/cart';
@@ -59,6 +61,14 @@ export interface ParsedLevel {
   sale?: SaleRules;
   /** The ball pit, if there is one. */
   ballpit?: PitRules;
+  /** Parking bays, with a car in them or free. */
+  bays: Bay[];
+  /** The parking lot, if this is it. */
+  parking?: LotRules;
+}
+
+export interface Bay extends ParkedCar {
+  car: boolean;
 }
 
 export class LevelError extends Error {
@@ -182,14 +192,16 @@ export function parseLevel(raw: unknown): ParsedLevel {
   const npcGroups = parseNpcGroups(data, grid, exitDistance, problems);
   const ballpit = data.ballpit ? parseBallpit(data, grid, spawns[0], npcGroups, problems) : undefined;
   if (!ballpit && npcGroups.some((g) => g.watch)) problems.push('npcGroup "watch" is for levels with a "ballpit"');
+  const bays = parseBays(data, grid, problems);
+  const parking = data.parking ? parseParking(data, grid, spawns[0], bays, problems) : undefined;
   const props = parseProps(data, grid, shelves, problems);
   const disguises = parseDisguises(data, grid, problems);
   if (problems.length) throw new LevelError(id, problems);
 
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
-  const budget = data.budget ?? (data.ballpit ? Infinity : suggestedBudget(data.shoppingList));
+  const budget = data.budget ?? (data.ballpit || data.parking ? Infinity : suggestedBudget(data.shoppingList));
   const cartReserve = data.cartReserve ?? 1;
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, sale, ballpit, exitFlow: computeExitFlow(grid, exitDistance), entrances };
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, sale, ballpit, bays, parking, exitFlow: computeExitFlow(grid, exitDistance), entrances };
 }
 
 /** Open tiles in zones flagged `flag`. */
@@ -295,6 +307,75 @@ function parseBallpit(data: LevelData, grid: Grid, spawn: Vec2, npcGroups: NpcGr
     return [{ treat: 'meatballs', ...(flip ? second : first) }, { treat: 'bun', ...(flip ? first : second) }];
   });
   return { balls, angerLimit: limit, counters };
+}
+
+/** Parking bays: cars are solid (on shelving tiles), free bays are open floor. */
+function parseBays(data: LevelData, grid: Grid, problems: string[]): Bay[] {
+  const out: Bay[] = [];
+  const taken = new Set<number>();
+  data.objects.forEach((o, i) => {
+    if (o.type !== 'car' && o.type !== 'bay') return;
+    const where = `${o.type} object ${i} at (${o.x}, ${o.y})`;
+    const facing = o.facing ?? 'n';
+    if (!(facing in FACING_ANGLE)) {
+      problems.push(`${where} has unknown facing "${facing}" (n, s, e, w)`);
+      return;
+    }
+    const car = o.type === 'car';
+    const [w, h] = facing === 'n' || facing === 's' ? [2, 3] : [3, 2];
+    for (let r = o.y; r < o.y + h; r++) {
+      for (let c = o.x; c < o.x + w; c++) {
+        if (car ? tileAt(grid, c, r) !== Tile.Shelf : isSolid(grid, c, r)) {
+          problems.push(`${where} covers (${c}, ${r}), which must be ${car ? 'a shelving tile "="' : 'open floor'}`);
+          return;
+        }
+        if (taken.has(r * grid.width + c)) {
+          problems.push(`${where} overlaps another bay at (${c}, ${r})`);
+          return;
+        }
+        taken.add(r * grid.width + c);
+      }
+    }
+    out.push({ x: o.x, y: o.y, w, h, heading: FACING_ANGLE[facing], car });
+  });
+  return out;
+}
+
+/** The parking lot: room for the cart at the doors, a loaded cart, and cars far enough away that any could be yours. */
+function parseParking(data: LevelData, grid: Grid, spawn: Vec2, bays: Bay[], problems: string[]): LotRules {
+  const { load, cargo, minDistance = MIN_CAR_DISTANCE, traffic } = data.parking!;
+  if (data.sale || data.ballpit) problems.push('the parking lot can\'t also be a "sale" or a "ballpit"');
+  if (data.shoppingList.length > 0) problems.push('the parking lot has no shopping list: "shoppingList" must be empty');
+  if (!isStringArray(load) || !load.every(isBulky)) problems.push('parking "load" must be a list of bulky items');
+  if (!isStringArray(cargo) || cargo.length > MAX_CARGO) problems.push(`parking "cargo" must be a list of at most ${MAX_CARGO} items`);
+  else for (const id of cargo) if (!isKnownItem(id) || isBulky(id) || CATALOG[id].size === 'large') problems.push(`parking cargo "${id}" must be a small or medium item`);
+  for (let k = 1; k <= 2; k++) if (isSolid(grid, Math.floor(spawn.x), Math.floor(spawn.y) - k)) problems.push('the parking lot needs open floor north of the player spawn "P" for the cart');
+
+  const reachable = floodFrom(grid, Math.floor(spawn.x), Math.floor(spawn.y), true);
+  const cars = bays.filter((b) => b.car);
+  for (const c of cars) {
+    let ok = false;
+    for (let r = c.y - 1; r <= c.y + c.h; r++) for (let x = c.x - 1; x <= c.x + c.w; x++) if (reachable[r * grid.width + x]) ok = true;
+    if (!ok) problems.push(`car at (${c.x}, ${c.y}) can't be reached from the player spawn`);
+  }
+  const far = cars.some((c) => Math.hypot(carCentre(c).x - spawn.x, carCentre(c).y - spawn.y) >= minDistance);
+  if (!far) problems.push(`the parking lot needs at least one car ${minDistance} or more tiles from the player spawn`);
+  if (traffic) {
+    const { x, y } = traffic;
+    const rising = (v: number[]) => Array.isArray(v) && v.length >= 2 && v.every((n, i) => Number.isInteger(n) && (i === 0 || n > v[i - 1]));
+    if (!(Number.isInteger(traffic.cars) && traffic.cars >= 0)) problems.push('parking traffic "cars" must be a whole number, 0 or more');
+    if (!rising(x) || !rising(y)) problems.push('parking traffic needs at least two lanes each way: "x" and "y" must be increasing whole numbers');
+    else {
+      const clear = (c0: number, c1: number, r0: number, r1: number) => {
+        for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) if (isSolid(grid, c, r)) return false;
+        return true;
+      };
+      const h = LANE_HALF;
+      for (const c of x) if (!clear(c - h, c + h, y[0] - h, y[y.length - 1] + h)) problems.push(`parking traffic lane x = ${c} isn't clear`);
+      for (const r of y) if (!clear(x[0] - h, x[x.length - 1] + h, r - h, r + h)) problems.push(`parking traffic lane y = ${r} isn't clear`);
+    }
+  }
+  return { cars, load, cargo, minDistance, traffic };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {

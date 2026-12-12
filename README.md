@@ -35,11 +35,11 @@ It's built with TypeScript and [three.js](https://threejs.org/).
 | W / ↑ | Forward |
 | A D / ← → | Sidestep (with a cart: steer) |
 | S / ↓ | Back (with a cart: brake, then reverse) |
-| Space | Grab or let go of a cart (in the ball pit: grab a kid) |
+| Space | Grab or let go of a cart (in the ball pit: grab a kid; in the parking lot: press the car key) |
 | M | Map |
 | N | Sound on/off |
 | R | Restart |
-| 1 2 3 4 5 | Pick a store |
+| 1 2 3 4 5 6 | Pick a store |
 
 Controls follow the camera when you're on foot. With a cart they follow the cart.
 
@@ -50,7 +50,7 @@ and the cart swings round and rolls that way (pull straight back to brake and ba
 appears when a cart is in reach, and the buttons along the bottom restart, resize the map, toggle
 sound and switch stores. In the ball pit the
 joystick glows red when a kid swims within reach. Tap it to grab; you can try any time, for the
-ones lying still. Add `?touch=1` to the URL to try the phone controls on a desktop.
+ones lying still. In the parking lot, the car key is the button right over the joystick. Add `?touch=1` to the URL to try the phone controls on a desktop.
 
 ### Stores
 
@@ -68,6 +68,13 @@ ones lying still. Add `?touch=1` to the URL to try the phone controls on a deskt
    same parent twice and they call the staff. Parents watch their own kid, so the one nobody
    is watching is yours. Or pick up food at the kiosk: meatballs draw kids from all over, a
    cinnamon bun only those close by. Grab them before they eat it, or you'll need another.
+6. **The Parking Lot**: time to go home, if you can find the car. Press the car key and its lights
+   blink; if it's off screen, a blur of light at the edge shows which way. Your cart is heavy, piled
+   high, and your kid is sitting on top: turn sharply at speed, brake hard or hit something and
+   things slide off, maybe the kid too. Roll up slowly to put them back on. Anything you leave
+   behind costs 10 seconds. Other drivers are roaming the lanes, swerving, stopping and backing up
+   at random. They can't hurt you, but if one hits your cart everything comes off. And you can't leave
+   without your kid. It's a different car every time.
 
 The game starts in Opening Day. Each store's exit is signposted with the store it leads to, and
 after checkout you can head straight on to it (Enter, or tap), or go again (R / ↻).
@@ -150,7 +157,8 @@ passes; `cartReserve` (default 1) is how many spares shoppers must leave in each
 A level with a `sale` block is a sale day: zones flagged `start` (the pen behind the starting
 line) and `finish` (past the finish line), no shopping list, a `budget`, and a `timeLimit`.
 A level with a `ballpit` block is the play place: zones flagged `balls` are the pit, and every
-shopper group with `"watch": true` is a waiting family with one kid in it. If anything is wrong, the loader reports every problem it finds.
+shopper group with `"watch": true` is a waiting family with one kid in it. A level with a `parking` block is the parking
+lot: `car` objects (one of them will be yours), free `bay`s, and what's on the cart. If anything is wrong, the loader reports every problem it finds.
 
 ## Credits
 

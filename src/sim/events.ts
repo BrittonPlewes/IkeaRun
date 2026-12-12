@@ -54,5 +54,14 @@ export type SimEvent =
   | { type: 'treatTaken'; treat: 'meatballs' | 'bun' }
   /** Ball pit: a kid (you don't see who) ate it out of your hand. */
   | { type: 'treatStolen'; treat: 'meatballs' | 'bun'; x: number; y: number }
-  /** Ball pit: tried to leave without your kid. */
-  | { type: 'noKid'; name: string };
+  /** Ball pit, parking lot: tried to leave without your kid. */
+  | { type: 'noKid'; name: string }
+  /** Parking lot: the key fob was pressed. distance: to your car, in tiles. */
+  | { type: 'fob'; distance: number }
+  /** Parking lot: something on the cart is about to slide off, fell off, or was put back. kid: it's your kid. */
+  | { type: 'cargoTeeter'; name: string; kid: boolean }
+  | { type: 'cargoFell'; name: string; kid: boolean; x: number; y: number }
+  /** Parking lot: a car honked at you, or drove into your cart (everything comes off). */
+  | { type: 'honk'; x: number; y: number }
+  | { type: 'carHit'; strength: number; x: number; y: number }
+  | { type: 'cargoReloaded'; name: string; kid: boolean };

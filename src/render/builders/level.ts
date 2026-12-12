@@ -5,6 +5,7 @@ import { COLORS, ZONE_COLORS } from '../palette';
 import { BoxBatch } from './batch';
 import { buildDepartmentSigns, buildExitSigns } from './dept-signs';
 import { buildDoors } from './doors';
+import { buildLot } from './parking';
 import { buildSaleDressing } from './sale';
 import { addDisplayFurniture, addPlainRack, addPlainShelving } from './displays';
 import { addProp } from './props';
@@ -73,8 +74,12 @@ export function buildLevel(level: ParsedLevel, nextStore?: string): THREE.Group 
   }
 
   group.add(buildWalls(grid, cells.wall));
-  group.add(buildCarpets(planCarpets(level)));
-  group.add(buildWallPosters(planWallPosters(level)));
+  if (level.parking) {
+    group.add(buildLot(level));
+  } else {
+    group.add(buildCarpets(planCarpets(level)));
+    group.add(buildWallPosters(planWallPosters(level)));
+  }
 
   // Shelving tiles: stocked ones get their display (pedestal, shelf unit, bin,
   // floor platform); the rest are open shelving with filler that isn't for sale.
@@ -83,6 +88,8 @@ export function buildLevel(level: ParsedLevel, nextStore?: string): THREE.Group 
   const furniture = new BoxBatch();
   const propMeshes = new THREE.Group();
   const underProps = new Set<number>();
+  // Parked cars stand on shelving tiles too.
+  for (const b of level.bays) if (b.car) for (let r = b.y; r < b.y + b.h; r++) for (let c = b.x; c < b.x + b.w; c++) underProps.add(r * grid.width + c);
   for (const prop of level.props) {
     addProp(furniture, propMeshes, prop, zoneColors(prop.row * grid.width + prop.col));
     for (let r = prop.row; r < prop.row + prop.h; r++) for (let c = prop.col; c < prop.col + prop.w; c++) underProps.add(r * grid.width + c);

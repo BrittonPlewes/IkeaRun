@@ -2,6 +2,7 @@ import type { Sfx } from '../audio/sfx';
 import { CATALOG, formatPrice, isBulky, priceOf, totalPrice } from '../level/catalog';
 import type { LevelData } from '../level/schema';
 import { canGrabKid, hasKid } from '../sim/ballpit';
+import { LOT_TUNING, kidOf, looseCargo } from '../sim/parking';
 import type { SimEvent } from '../sim/events';
 import { PENALTY_TUNING } from '../sim/penalties';
 import { deptIconUrl } from '../render/dept-icons';
@@ -39,6 +40,8 @@ export class Hud {
   private shownMoney = NaN;
   private readonly alert: HTMLDivElement;
   private readonly danger: HTMLDivElement;
+  /** Parking lot: a blur of light at the edge of the screen. */
+  private readonly beacon: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
   private shownPrompt = '';
   /** Bulky item id → the rack label where it's stocked, for the list. */
@@ -47,6 +50,10 @@ export class Hud {
   private shownStrikes = -1;
   /** Ball pit: what the panel last showed (who's cross, and whether you've got your kid). */
   private shownPit = '';
+  /** Parking lot: what the panel last showed aboard and on the ground. */
+  private shownCargo = '';
+  /** They know how the car key works: no more hint. */
+  private usedKey = false;
   private alertTimer = 0;
   private toastTimer = 0;
   /** Pending timers for the intro/countdown/receipt sequences; cleared on reset. */
@@ -84,9 +91,11 @@ export class Hud {
     this.wallet = el('div', 'hud-wallet', '');
     this.alert = el('div', 'hud-alert', '');
     this.danger = el('div', 'hud-danger', '');
+    this.beacon = el('div', 'hud-beacon', '');
     this.prompt = el('div', 'hud-prompt', '');
-    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1–5 store');
-    root.append(this.danger, name, this.clock, this.patience, this.wallet, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
+    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1–6 store');
+    if (level.parking) help.textContent = 'W / ↑ push · A D / ← → steer · S / ↓ brake, back up · Space car key · M map · N sound · R restart · 1–6 store';
+    root.append(this.beacon, this.danger, name, this.clock, this.patience, this.wallet, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
     for (const o of level.objects) {
       if (o.type !== 'shelf' || !o.label) continue;
       for (const id of o.stock) if (isBulky(id) && !this.locations.has(id)) this.locations.set(id, o.label);
@@ -107,13 +116,16 @@ export class Hud {
     this.shownBasketSize = -1;
     this.shownStrikes = -1;
     this.shownPit = '';
+    this.shownCargo = '';
+    this.usedKey = false;
+    this.beacon.style.opacity = '0';
     this.shownMoney = NaN;
     this.shownPrompt = '';
     this.prompt.classList.remove('show');
     this.flash = undefined;
     this.ticked = Infinity;
     this.warned = world.sale?.timeLimit ?? Infinity; // no "60 seconds left!" the moment a one-minute sale starts
-    this.patience.style.display = world.sale ? 'none' : '';
+    this.patience.style.display = world.sale || world.lot ? 'none' : '';
     this.update(world);
   }
 
@@ -127,6 +139,10 @@ export class Hud {
     }
     if (world.pit) {
       this.showPitIntro(world, best);
+      return;
+    }
+    if (world.lot) {
+      this.showLotIntro(world, best);
       return;
     }
     const card = el('div', 'hud-intro-card', '');
@@ -173,6 +189,35 @@ export class Hud {
     );
     this.intro.append(card);
     this.intro.style.display = '';
+  }
+
+  /** The parking lot: where's the car, and mind the load. */
+  private showLotIntro(world: World, best: number | undefined): void {
+    const name = kidOf(world.lot!).name;
+    const card = el('div', 'hud-intro-card lot', '');
+    card.append(
+      el('div', 'store', this.level.name),
+      el('div', 'title', 'Now, where did we park?'),
+      el('div', 'rules', `Press the car key (${this.touch ? 'the button over the stick' : 'Space'}) and your car blinks its lights. If it's out of sight, look for a glow at the edge of the screen: it's that way.`),
+      el('div', 'rules', `The cart is heavy and ${name} is sitting on top. Turn too sharply, brake too hard or hit something, and things slide off. Watch out for cars: the drivers are hopeless, and if one hits the cart, everything comes off.`),
+      el('div', 'rules', `Roll up gently to put something back on. You can leave things behind for +${LOT_TUNING.leftBehind} s each, but not ${name}!`),
+      el('div', 'meta', `par ${formatTime(this.level.parTime ?? 0, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
+      el('div', 'hint', this.touch ? 'Tap anywhere to start' : 'Press Space or start moving'),
+    );
+    this.intro.append(card);
+    this.intro.style.display = '';
+  }
+
+  /** Your car's lights, blinking off screen: a blur of light on that side. Undefined: dark. */
+  setBeacon(b: { x: number; y: number; near: number } | undefined): void {
+    if (b) {
+      const w = window.innerWidth / 2;
+      const h = window.innerHeight / 2;
+      // From the middle of the screen out to its edge.
+      const k = Math.min(w / Math.max(1e-6, Math.abs(b.x)), h / Math.max(1e-6, Math.abs(b.y)));
+      this.beacon.style.transform = `translate(${w + b.x * k}px, ${h + b.y * k}px)`;
+    }
+    this.beacon.style.opacity = b ? String(0.8 + 0.2 * b.near) : '0';
   }
 
   /** Sale day: no list. The deal, the clock, the rules. */
@@ -237,6 +282,13 @@ export class Hud {
         this.renderPit(world);
       }
     }
+    if (world.lot) {
+      const key = world.lot.cargo.map((c) => c.state).join();
+      if (key !== this.shownCargo) {
+        this.shownCargo = key;
+        this.renderCargo(world);
+      }
+    }
     const money = moneyLeft(world);
     if (money !== this.shownMoney) {
       const spentMore = money < this.shownMoney;
@@ -252,7 +304,7 @@ export class Hud {
     const chased = world.phase === 'running' && world.staff.some((s) => s.state === 'chase');
     this.danger.classList.toggle('on', chased);
 
-    const prompt = world.phase === 'finished' ? '' : canGrabKid(world) ? 'Space: grab a kid' : heldCart(world) ? 'Space: let go of the cart' : grabbableCart(world) >= 0 ? 'Space: grab the cart' : '';
+    const prompt = world.phase === 'finished' ? '' : world.lot ? (this.usedKey ? '' : 'Space: press the car key') : canGrabKid(world) ? 'Space: grab a kid' : heldCart(world) ? 'Space: let go of the cart' : grabbableCart(world) >= 0 ? 'Space: grab the cart' : '';
     if (prompt !== this.shownPrompt) {
       this.shownPrompt = prompt;
       if (prompt) this.prompt.textContent = prompt;
@@ -376,7 +428,8 @@ export class Hud {
         pop(this.clock);
         break;
       case 'runFinished':
-        if (world.pit) this.showCollected(world, e.seconds, record);
+        if (world.lot) this.later(1100, () => this.showHome(world, e.seconds, e.total, record)); // once it's all in the car
+        else if (world.pit) this.showCollected(world, e.seconds, record);
         else this.showResults(world, e.seconds, e.total, e.spent, record);
         break;
       case 'saleOver':
@@ -410,6 +463,20 @@ export class Hud {
       case 'treatStolen':
         this.showToast(`Somebody ate your ${e.treat === 'bun' ? 'cinnamon bun' : 'meatballs'}! Get more at the kiosk.`, 'bad');
         break;
+      case 'fob':
+        this.usedKey = true;
+        break;
+      case 'carHit':
+        this.showAlert('CRASH! Everything came off! Nobody hurt.', 'bad');
+        break;
+      case 'cargoFell':
+        if (world.events.some((o) => o.type === 'carHit')) break; // one message for the lot
+        if (e.kid) this.showAlert(`${e.name} fell off! Go back!`, 'bad');
+        else this.showToast(`${e.name} slid off! Roll up gently to put it back.`, 'bad');
+        break;
+      case 'cargoReloaded':
+        this.showToast(`${e.name} is back on top`, 'good');
+        break;
       case 'noKid':
         this.showToast(`You can't go home without ${e.name}!`, 'bad');
         break;
@@ -426,7 +493,7 @@ export class Hud {
   }
 
   private renderList(world: World): void {
-    if (world.pit) return; // see renderPit
+    if (world.pit || world.lot) return; // see renderPit, renderCargo
     if (world.sale) {
       this.renderHaul(world);
       return;
@@ -483,6 +550,19 @@ export class Hud {
       for (let i = 0; i < pit.angerLimit; i++) pips.append(el('span', `pip${i < f.anger ? ' used' : ''}`, ''));
       r.append(el('div', 'name', `${pit.kids[f.kid].name}'s`), pips);
       this.list.append(r);
+    }
+  }
+
+  /** Parking lot: who and what's on the cart, and what's lying on the ground. */
+  private renderCargo(world: World): void {
+    const lot = world.lot!;
+    this.list.innerHTML = '';
+    this.list.append(el('div', 'hud-list-title', looseCargo(lot).length ? 'Overboard!' : 'On the cart'));
+    for (const c of [kidOf(lot), ...lot.cargo.slice(0, -1)]) {
+      const off = c.state === 'loose';
+      const row = el('div', `hud-list-row ${off ? 'dropped' : 'got'}`, '');
+      row.append(el('span', 'check', off ? '!' : '✓'), el('div', 'name', c.name), el('span', 'price', off ? (c.itemId ? `+${LOT_TUNING.leftBehind} s` : 'go back!') : ''));
+      this.list.append(row);
     }
   }
 
@@ -719,6 +799,55 @@ export class Hud {
     this.later(1500, () => {
       if (record?.isNew) {
         card.append(el('div', 'best new', record.previous === undefined ? 'First visit: new best!' : `New best! (was ${formatTime(record.previous)})`));
+        this.sfx?.fanfare();
+      } else if (record?.previous !== undefined) {
+        card.append(el('div', 'best', `Your best: ${formatTime(record.previous)}`));
+      }
+      this.offerNext(card);
+      card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
+    });
+  }
+
+  /** At the car, all aboard: the last results card of the trip. */
+  private showHome(world: World, seconds: number, total: number, record?: RunRecord): void {
+    const par = this.level.parTime ?? 0;
+    const diff = total - par;
+    const stars = starsFor(total, par);
+    this.results.innerHTML = '';
+    this.toast.classList.remove('show');
+    this.alert.classList.remove('show');
+    const card = el('div', 'hud-results-card', '');
+    card.append(el('div', 'title', "Found it! Let's go home."));
+    if (world.penalties.length) {
+      const receipt = el('div', 'receipt', '');
+      const line = (label: string, value: string, cls: string) => {
+        const row = el('div', `receipt-row ${cls}`, '');
+        row.append(el('span', '', label), el('span', '', value));
+        receipt.append(row);
+      };
+      line('Time in the lot', formatTime(seconds), '');
+      for (const p of world.penalties) line(`Left behind: ${p.what}`, `+${formatTime(p.seconds)}`, 'penalty');
+      card.append(receipt);
+    }
+    card.append(
+      el('div', 'time', formatTime(total)),
+      el('div', 'par', `par ${formatTime(par, false)} · ${diff <= 0 ? '−' : '+'}${formatTime(Math.abs(diff))}`),
+    );
+    if (!world.penalties.length) card.append(el('div', 'par', 'and nothing left behind'));
+    const starRow = el('div', 'stars', '');
+    card.append(starRow);
+    this.results.append(card);
+    this.results.style.display = '';
+    this.sfx?.chaching();
+    for (let i = 0; i < 3; i++) {
+      this.later(500 + i * 260, () => {
+        starRow.append(el('span', i < stars ? 'star lit' : 'star', '★'));
+        if (i < stars) this.sfx?.star(i);
+      });
+    }
+    this.later(1500, () => {
+      if (record?.isNew) {
+        card.append(el('div', 'best new', record.previous === undefined ? 'First trip: new best!' : `New best! (was ${formatTime(record.previous)})`));
         this.sfx?.fanfare();
       } else if (record?.previous !== undefined) {
         card.append(el('div', 'best', `Your best: ${formatTime(record.previous)}`));

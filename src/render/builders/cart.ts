@@ -16,7 +16,7 @@ export interface CartMesh {
   load: THREE.Group;
 }
 
-const BASKET = { length: 0.95, width: 0.56, bottom: 0.34, top: 0.82 } as const;
+export const BASKET = { length: 0.95, width: 0.56, bottom: 0.34, top: 0.82 } as const;
 const mats = new Map<number, THREE.Material>();
 const mat = (c: number) => {
   let m = mats.get(c);

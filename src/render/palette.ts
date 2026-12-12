@@ -41,6 +41,7 @@ export const ZONE_COLORS: Record<ZonePalette, ZoneColors> = {
   fresh: { floorA: 0xc4e6c2, floorB: 0xb6dcb4, shelf: 0x3d9a6a },
   sunny: { floorA: 0xfbe5a0, floorB: 0xf5da8c, shelf: 0xf4a259 },
   neutral: { floorA: 0xe6e1d8, floorB: 0xdcd6cb, shelf: 0x8d99ae },
+  asphalt: { floorA: 0x7d8597, floorB: 0x7a8294, shelf: 0x3d4a66 },
 };
 
 /**

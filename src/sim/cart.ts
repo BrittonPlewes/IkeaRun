@@ -45,7 +45,8 @@ export const CART_TUNING = {
   spinAccel: 16,
   /** ...and how quickly it stops once you let go of left/right, so it doesn't overshoot much. */
   spinStop: 40,
-  /** A free-rolling cart slows by this fraction per second (and its spin by the other). */
+  /** The overloaded cart in the parking lot: turns, swings round and brakes at this fraction of the usual. */
+  heavy: { turn: 0.65, spinAccel: 0.35, brake: 0.75 },
   /**
    * Steering toward a direction (the touch stick, bots): turn strength per radian off course,
    * the error ignored so a wobbly thumb doesn't weave, and the throttle curve (>1: gentle tilts
@@ -54,6 +55,7 @@ export const CART_TUNING = {
   steerGain: 0.9,
   steerSlack: 0.15,
   throttleCurve: 1.6,
+  /** A free-rolling cart slows by this fraction per second (and its spin by the other). */
   parkedFriction: 1.6,
   parkedSpinFriction: 4,
   wallBounce: 0.25,
@@ -84,6 +86,8 @@ export interface Cart {
   home: { x: number; y: number; heading: number };
   /** What's in the basket (a sub-multiset of world.basket). */
   contents: string[];
+  /** Piled so high that it handles like a barge. */
+  heavy?: boolean;
 }
 
 export interface CartDef {
@@ -210,15 +214,16 @@ export function steerHeldCart(world: World, cart: Cart, input: InputFrame, contr
   const speed01 = Math.min(1, Math.abs(vf) / t.maxSpeed);
 
   const { forward, turn } = input.drive ?? driveToward(cart.heading, input);
-  const turnMax = t.turnRate + (t.turnRateFast - t.turnRate) * speed01;
+  const heavy = cart.heavy ? t.heavy : { turn: 1, spinAccel: 1, brake: 1 };
+  const turnMax = (t.turnRate + (t.turnRateFast - t.turnRate) * speed01) * heavy.turn;
   const desiredSpin = Math.max(-1, Math.min(1, turn)) * turnMax;
   let thrust = 0;
   if (forward > 0.01) thrust = t.accel * heft * Math.min(1, forward);
-  else if (forward < -0.01) thrust = vf > 0.05 ? t.brake * Math.max(-1, forward) : t.accel * heft * 0.5 * Math.max(-1, forward);
+  else if (forward < -0.01) thrust = vf > 0.05 ? t.brake * heavy.brake * Math.max(-1, forward) : t.accel * heft * 0.5 * Math.max(-1, forward);
   thrust *= control;
   const ds = desiredSpin * control - cart.spin;
   const settling = Math.abs(desiredSpin) < Math.abs(cart.spin) || desiredSpin * cart.spin < 0;
-  const maxDs = (settling ? t.spinStop : t.spinAccel) * heft * dt;
+  const maxDs = (settling ? t.spinStop : t.spinAccel) * heavy.spinAccel * heft * dt;
   cart.spin += Math.max(-maxDs, Math.min(maxDs, ds));
 
   if (thrust !== 0) vf += thrust * dt;
@@ -378,6 +383,28 @@ export function resolveRigVsGrid(grid: Grid, rig: Rig): number {
     if (!pushed) break;
   }
   return impact;
+}
+
+/** Something solid pushing on a circle: which way out, how deep, and how fast it's moving. */
+export interface Shove {
+  nx: number;
+  ny: number;
+  depth: number;
+  vx: number;
+  vy: number;
+}
+
+/** Push a rig out of something else that's solid (a car). touching: called for each of its circles; cart: it's part of the basket. */
+export function shoveRig(rig: Rig, touching: (x: number, y: number, r: number, cart: boolean) => Shove | undefined): void {
+  for (const pt of rig.points) {
+    const [ox, oy] = pointOffset(rig, pt.off);
+    const s = touching(rig.pivot.x + ox, rig.pivot.y + oy, pt.radius, rig.points.length < 3 || pt.off !== 0);
+    if (!s) continue;
+    pushRig(rig, ox, oy, s.nx, s.ny, s.depth);
+    const [px, py] = pointOffset(rig, pt.off);
+    const vn = (rig.vel.x - rig.cart.spin * py - s.vx) * s.nx + (rig.vel.y + rig.cart.spin * px - s.vy) * s.ny;
+    if (vn < 0) kickRig(rig, px, py, -vn * s.nx, -vn * s.ny);
+  }
 }
 
 /** A cart's circle, standing in as an ordinary body for contacts and floor items. */

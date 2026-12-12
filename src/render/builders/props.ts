@@ -243,6 +243,22 @@ export function addProp(batch: BoxBatch, extras: THREE.Group, prop: PlacedProp, 
     case 'kiosk':
       kiosk(p, extras);
       break;
+    case 'hedge':
+      // Clipped, but not by a professional.
+      p.box(0, 0, 0, W, 0.14, D, 0xd9d4cb);
+      for (let i = 0; i < W; i++) {
+        for (let j = 0; j < D; j++) p.box(-W / 2 + i + 0.5, 0.1, -D / 2 + j + 0.5, W > D ? 1 : 0.76, 0.5 + rand() * 0.22, W > D ? 0.76 : 1, pick([0x3d9a6a, 0x43aa8b, 0x4f9d69]));
+      }
+      break;
+    case 'lamppost':
+      p.box(0, 0, 0, W, 0.14, D, 0xd9d4cb);
+      p.box(0, 0, 0, 0.4, 0.45, 0.4, 0xffd166);
+      p.box(0, 0.4, 0, 0.12, 2.6, 0.12, 0x5c677d);
+      for (const s of [-1, 1]) {
+        p.box(0, 2.95, s * 0.45, 0.1, 0.08, 0.9, 0x5c677d);
+        p.box(0, 2.86, s * 0.85, 0.26, 0.1, 0.4, 0xfff3c4);
+      }
+      break;
     case 'rug': {
       p.box(0, 0, 0, W - 0.1, 0.02, D - 0.1, rand() < 0.5 ? WHITE : fabric2);
       p.box(0, 0.005, 0, W - 0.3, 0.02, D - 0.3, accent);

@@ -11,6 +11,8 @@ import { buildDisguise, poseDisguise, type DisguiseParts } from './builders/disg
 import { buildItem } from './builders/items';
 import { BUBBLE_TUNING, FLOAT_TUNING, makeFloatLabel, makeSpeechBubble, updateFloatLabel, updateSpeechBubble, type FloatLabel, type FloatTone } from './builders/float-text';
 import { BallpitView } from './builders/ballpit';
+import { LotView } from './builders/parking';
+import { carCentre, fobLit } from '../sim/parking';
 import { PriceTag } from './builders/price-tags';
 import { BIG_SIGN_LIFT, POSTER_TOP, Poster } from './builders/posters';
 import { buildNpc } from './builders/npc';
@@ -97,6 +99,7 @@ export class GameView {
   private staffMeshes: (StaffMesh & { yaw: number; age: number })[] = [];
   private readonly disguises: { col: number; row: number; secret: boolean; parts: DisguiseParts; open: number; rattle: number }[] = [];
   private readonly ballpit: BallpitView | undefined;
+  private readonly lot: LotView | undefined;
   private playerDepth = 0;
   private readonly sun: THREE.DirectionalLight;
   private readonly player: THREE.Group;
@@ -150,6 +153,10 @@ export class GameView {
       this.ballpit = new BallpitView(level, coarse);
       this.scene.add(this.ballpit.root);
     }
+    if (level.parking) {
+      this.lot = new LotView(level);
+      this.scene.add(this.lot.root);
+    }
     this.player = buildPlayer();
     this.scene.add(this.player);
     this.scene.add(this.itemsGroup, this.flightGroup, this.shardGroup, this.floatGroup, this.bubbleGroup);
@@ -202,6 +209,7 @@ export class GameView {
       return m;
     });
     this.ballpit?.reset(world);
+    this.lot?.reset(world);
     this.playerDepth = 0;
     this.npcYaw = world.npcs.map((n) => -n.facing);
     this.npcHeights = [];
@@ -297,6 +305,8 @@ export class GameView {
     this.ballpit?.showTreat(world, this.player, now / 1000);
     this.renderBubbles(world, dt);
     this.renderCarts(world, alpha, dt);
+    const pushing = this.cartMeshes[world.carts.findIndex((c) => c.held)];
+    if (pushing) this.lot?.update(world, pushing.root, alpha, dt, now / 1000);
     this.renderShards(dt);
     this.renderStaff(world, alpha, dt, now / 1000);
     this.renderFloorItems(world, now / 1000);
@@ -420,7 +430,27 @@ export class GameView {
         if (speaker !== undefined) this.say(speaker, SWARM_LINES[(world?.tick ?? 0) % SWARM_LINES.length]);
         break;
       }
+      case 'fob':
+        this.kickSquash(1.5);
+        break;
+      case 'carHit':
+        this.shake = 1;
+        this.kickSquash(-4);
+        break;
+      case 'cargoTeeter':
+        if (e.kid) this.floatLabel('!', 'Whoa!', 'bad');
+        break;
+      case 'cargoFell':
+        if (world?.events.some((o) => o.type === 'carHit')) break; // the crash says it all
+        this.floatLabel('✗', e.kid ? `${e.name} fell off!` : e.name, 'bad');
+        this.shake = Math.max(this.shake, e.kid ? 0.5 : 0.25);
+        break;
+      case 'cargoReloaded':
+        this.floatLabel(e.kid ? '♥' : '+1', e.name, 'good');
+        break;
       case 'bump':
+        // No complaints out here, but they'll still tell you what they think.
+        if (world?.lot) this.say(e.npc, STRIKE_LINES[world.tick % STRIKE_LINES.length]);
         this.shake = Math.max(this.shake, Math.min(1, e.strength / 5));
         this.kickSquash(-Math.min(4, e.strength));
         break;
@@ -662,6 +692,27 @@ export class GameView {
   /** The camera's current look direction in the sim plane, for camera-relative controls. */
   get cameraYaw(): number {
     return this.cam.yaw;
+  }
+
+  /**
+   * While your car's lights blink off screen: which way it is, as a unit vector on the screen
+   * (x right, y down), and how close (0 far, 1 just out of view). Undefined if they're off, or in view.
+   */
+  beacon(world: World): { x: number; y: number; near: number } | undefined {
+    if (!world.lot || world.phase !== 'running' || !fobLit(world.lot)) return undefined;
+    const car = carCentre(world.lot.cars[world.lot.mine]);
+    const cam = this.cam.camera;
+    const at = new THREE.Vector3(car.x, 0.5, car.y).applyMatrix4(cam.matrixWorldInverse);
+    const inFront = at.z < 0;
+    at.applyMatrix4(cam.projectionMatrix);
+    if (inFront && Math.abs(at.x) < 1 && Math.abs(at.y) < 1) return undefined;
+    const f = this.cam.focus;
+    const dx = car.x - f.x;
+    const dz = car.y - f.z;
+    const fx = Math.cos(this.cam.yaw);
+    const fz = Math.sin(this.cam.yaw);
+    const d = Math.hypot(dx, dz) || 1;
+    return { x: (dz * fx - dx * fz) / d, y: -(dx * fx + dz * fz) / d, near: Math.max(0, Math.min(1, 1 - (d - 8) / 40)) };
   }
 
   private resize(): void {

@@ -130,6 +130,41 @@ export class Sfx {
     for (let i = 0; i < 5; i++) this.tone(1800 + Math.random() * 2200, 0.08, 'sine', 0.12, undefined, 0.04 + i * 0.05 + Math.random() * 0.03);
   }
 
+  /** Car unlocking: two chirps and a clunk, fainter the further off it is. */
+  fob(distance: number): void {
+    const v = 0.05 + 0.2 * Math.max(0, 1 - distance / 50);
+    this.tone(1860, 0.07, 'square', v * 0.6);
+    this.tone(2340, 0.1, 'square', v * 0.6, undefined, 0.13);
+    this.noise(0.05, v, 500, 'lowpass', 1, undefined, 0.2);
+  }
+
+  /** A car horn: two reedy notes at once, fainter further off. */
+  honk(distance: number): void {
+    const v = 0.11 * Math.max(0.15, 1 - distance / 14);
+    for (const at of [0, 0.2]) {
+      this.tone(392, at ? 0.3 : 0.12, 'square', v, undefined, at);
+      this.tone(494, at ? 0.3 : 0.12, 'square', v, undefined, at);
+    }
+  }
+
+  /** Something on the cart starting to slide: a quick rising creak. */
+  creak(): void {
+    this.tone(240, 0.16, 'sawtooth', 0.07, 420);
+  }
+
+  /** Something hitting the tarmac. */
+  tumble(): void {
+    this.tone(520, 0.25, 'triangle', 0.25, 140);
+    this.noise(0.12, 0.4, 500, 'lowpass', 1, undefined, 0.3);
+    this.noise(0.08, 0.2, 700, 'lowpass', 1, undefined, 0.45);
+  }
+
+  /** The kid, left behind. */
+  wail(): void {
+    this.tone(700, 0.3, 'sawtooth', 0.09, 980);
+    this.tone(980, 0.5, 'sawtooth', 0.09, 560, 0.3);
+  }
+
   /** Pushing into a decoy: wooden knock. */
   thud(): void {
     this.tone(190, 0.1, 'triangle', 0.45, 120);

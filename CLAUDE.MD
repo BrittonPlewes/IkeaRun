@@ -55,6 +55,14 @@ collect listed items, exit fast, avoid breaking/buying extras.
   kid, which is a hint too. Who's where is random every run.
   Kiosk: touch the counter to take one treat. Kids who smell it (meatballs 9 tiles, bun 4.5) swim to you, any of
   them; after a moment in arm's reach they eat it (no name given) and dash off. A kid you held up is shy of food for 8 s.
+- Parking lot (store 6, the last; level `parking` block, sim/parking.ts): no list. You start outside pushing a `heavy` cart
+  (can't let go) with flat-packs wedged in (`load`), up to 4 things on top (`cargo`) and your kid in the middle. Each thing on top
+  is held by friction: accelerations over its grip make it slide (visibly: it leans and wobbles), calm driving lets it settle back,
+  over the edge it falls. Setting off never spills; full braking, full-speed turns and crashes do. Draw up slowly to reload.
+  Your car is a random one at least `minDistance` away. Space / the button over the joystick is the key fob: lights blink;
+  off screen, a vague glow on that side of the screen (`hud-beacon`). Finish by touching your car with the kid aboard; things left behind +10 s each.
+  Traffic (sim/traffic.ts, `parking.traffic`): moving cars (headlights on) roam the lanes erratically. They hurt nobody (shoppers hop aside),
+  but one driving into the cart knocks everything off; then it stops and minds you for a while. No staff, no complaints.
 - Win condition: finish under par time. Only hard fail: getting caught by staff after a complaint.
 - Money: every catalog item has a price. Each level has a budget (default: twice the list total,
   rounded up). Extras cost money, not time; you can't pick up what you can't afford, so you put an

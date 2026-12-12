@@ -5,6 +5,8 @@ import {
   type Cart, type CartDef, type CartProxy,
 } from './cart';
 import { createPit, grabKid, pitSpeedFactor, updateKids, updateKiosk, updatePitExit, type Pit, type PitRules } from './ballpit';
+import { LOT_TUNING, createLot, looseCargo, pressFob, updateAtCar, updateLot, type Lot, type LotRules } from './parking';
+import { updateTraffic } from './traffic';
 import { resolveCircleVsGrid } from './collision';
 import { solveContacts } from './contacts';
 import { blocksShopper, removeExitedNpcs, spawnCrowd, steerCrowd, type NpcGroupDef } from './crowd';
@@ -47,6 +49,8 @@ export interface WorldInit {
   sale?: SaleRules;
   /** The ball pit (no list: find your kid and bring them out). See ballpit.ts. */
   ballpit?: PitRules;
+  /** The parking lot (no list: find your car without losing the load). See parking.ts. */
+  parking?: LotRules;
 }
 
 export interface World {
@@ -59,13 +63,16 @@ export interface World {
   /**
    * How a finished run ended: through the checkout, or escorted out by staff;
    * on sale day, past the finish line when time ran out (sale), or not (missed);
-   * from the ball pit, out of the door with your kid (collected).
+   * from the ball pit, out of the door with your kid (collected);
+   * from the parking lot, at your car (home).
    */
-  outcome: 'checkout' | 'caught' | 'sale' | 'missed' | 'collected' | undefined;
+  outcome: 'checkout' | 'caught' | 'sale' | 'missed' | 'collected' | 'home' | undefined;
   /** Sale day rules, if this is one. */
   sale: SaleRules | undefined;
   /** The ball pit and who's in it, if this store has one. */
   pit: Pit | undefined;
+  /** The parking lot, your car and what's on your cart, if that's where you are. */
+  lot: Lot | undefined;
   startTick: number;
   endTick: number;
   currentZone: string | undefined;
@@ -111,7 +118,8 @@ export interface World {
 }
 
 export interface Penalty {
-  reason: 'broken';
+  /** broken: smashed with a cart; left: lying in the parking lot. */
+  reason: 'broken' | 'left';
   /** The item's id. */
   what: string;
   seconds: number;
@@ -140,6 +148,7 @@ export function createWorld(init: WorldInit): World {
     outcome: undefined,
     sale: init.sale,
     pit: undefined,
+    lot: undefined,
     startTick: 0,
     endTick: 0,
     currentZone: undefined,
@@ -168,6 +177,7 @@ export function createWorld(init: WorldInit): World {
   };
   spawnCrowd(world, init.npcGroups ?? []);
   if (init.ballpit) world.pit = createPit(world, init.ballpit);
+  if (init.parking) world.lot = createLot(world, init.parking);
   return world;
 }
 
@@ -216,6 +226,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   const playing = world.phase !== 'finished';
   if (playing && input.grab) {
     if (world.pit) grabKid(world);
+    else if (world.lot) pressFob(world);
     else grabOrRelease(world);
   }
   const held = heldCart(world);
@@ -247,6 +258,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   const bodies = crowdActive ? [p, ...world.npcs.filter((n) => n.active), ...world.staff, ...proxies] : [p, ...proxies];
   resolveFloorItems(world.floorItems, bodies, dt, (f, _i, body, closing) => smash(world, f, body, closing));
   applyProxies(world, proxies);
+  if (world.lot && crowdActive) updateTraffic(world, dt);
   for (const c of world.carts) {
     const impact = resolveRigVsGrid(world.grid, rigOf(world, c));
     if (c.held && impact > CART_TUNING.crashSpeed) world.events.push({ type: 'cartCrash', strength: impact, x: c.pos.x, y: c.pos.y });
@@ -258,6 +270,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   for (const s of world.staff) resolveCircleVsGrid(world.grid, s.pos, s.vel, s.radius);
 
   if (world.pit && crowdActive) updateKids(world, dt);
+  if (world.lot && playing && crowdActive) updateLot(world, dt);
 
   // 4. Game rules.
   updateDecoyThud(world, input);
@@ -271,6 +284,8 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
     if (world.pit) {
       updateKiosk(world, dt);
       if (updatePitExit(world)) collected(world);
+    } else if (world.lot) {
+      if (updateAtCar(world)) home(world);
     } else if (!world.sale) updateCheckout(world);
   }
   if (world.sale) {
@@ -292,6 +307,17 @@ function collected(world: World): void {
   world.endTick = world.tick;
   const seconds = elapsedSeconds(world);
   world.events.push({ type: 'runFinished', seconds, penalty: 0, total: seconds, spent: 0, budget: world.budget });
+}
+
+/** At your car with your kid. Anything still lying in the lot costs you. */
+function home(world: World): void {
+  world.phase = 'finished';
+  world.outcome = 'home';
+  world.endTick = world.tick;
+  for (const c of looseCargo(world.lot!)) world.penalties.push({ reason: 'left', what: c.name, seconds: LOT_TUNING.leftBehind });
+  const seconds = elapsedSeconds(world);
+  const penalty = penaltySeconds(world);
+  world.events.push({ type: 'runFinished', seconds, penalty, total: seconds + penalty, spent: 0, budget: world.budget });
 }
 
 /** A cart hitting a floor item hard enough smashes it, unless it's something you still need (then it just goes in the cart). */

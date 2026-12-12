@@ -8,7 +8,7 @@ import { seeded } from './displays';
  * and only add a little grain and structure: seams, planks, a skirting board.
  */
 
-export type FloorPattern = 'wood' | 'tile' | 'smalltile' | 'concrete';
+export type FloorPattern = 'wood' | 'tile' | 'smalltile' | 'concrete' | 'asphalt';
 
 /** Which floor each department palette gets; racked (warehouse) zones are always concrete. */
 export const FLOOR_PATTERN: Record<ZonePalette, FloorPattern> = {
@@ -17,6 +17,7 @@ export const FLOOR_PATTERN: Record<ZonePalette, FloorPattern> = {
   cool: 'tile',
   fresh: 'smalltile',
   neutral: 'concrete',
+  asphalt: 'asphalt',
 };
 
 const cache = new Map<string, THREE.CanvasTexture>();
@@ -113,6 +114,9 @@ export function floorTexture(pattern: FloorPattern): THREE.CanvasTexture {
         ctx.fillRect(s / 2, s / 2, s / 2, s / 2);
         break;
       }
+      case 'asphalt':
+        speckle(ctx, s, 900, 0.1, 61);
+        break;
       case 'concrete': {
         const rand = seeded(47);
         for (let i = 0; i < 9; i++) {

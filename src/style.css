@@ -478,6 +478,28 @@ body.is-touch .hud-help, body.is-touch .hud-prompt { display: none; }
 .hud-results-card.sale { border: 6px solid #111; }
 .hud-results-card.sale .time { color: #d62246; }
 
+/* Parking lot: the car key sits right over the joystick's resting place. */
+.touch-fob {
+  position: absolute; right: 50px; bottom: calc(222px + env(safe-area-inset-bottom)); width: 84px; height: 84px;
+  border-radius: 50% !important; font-size: 13px; line-height: 1.1; background: #ffd23f !important;
+  opacity: 0; transform: scale(0.6); pointer-events: none !important; transition: opacity 0.15s, transform 0.2s cubic-bezier(.3,1.6,.5,1);
+}
+.touch-fob::before { content: '🔑'; display: block; font-size: 26px; }
+.touch-fob.show { opacity: 1; transform: scale(1); pointer-events: auto !important; }
+.touch-fob.lit { box-shadow: 0 0 24px 8px rgba(255, 166, 43, 0.9) !important; }
+/* Your car's lights, somewhere off that side of the screen: deliberately vague. */
+.hud-beacon {
+  position: absolute; left: 0; top: 0; width: 80vmin; height: 80vmin; margin: -40vmin 0 0 -40vmin; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 190, 80, 0.95), rgba(255, 166, 43, 0.5) 40%, rgba(255, 166, 43, 0) 70%);
+  filter: blur(14px); opacity: 0; transition: opacity 0.12s;
+}
+.hud-list-row.dropped { color: #d62246; }
+.hud-list-row.dropped .check { border-color: #d62246; }
+.hud-intro-card.lot { max-width: 460px; }
+.hud-intro-card.lot .rules { color: #2b2d42; }
+/* Eight buttons have to fit across a phone. */
+@media (max-width: 480px) { .touch-row { gap: 4px; } .touch-row button { min-width: 34px; padding: 0 8px; } }
+
 /* Ball pit. */
 .hud-list-row.cross { justify-content: space-between; color: #d62246; }
 .hud-list-row .pips { display: flex; gap: 4px; }

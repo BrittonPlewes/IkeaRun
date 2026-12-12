@@ -42,7 +42,8 @@ export class Minimap {
   draw(world: World, exp: Exploration, cameraYaw: number): void {
     this.canvas.style.display = this.size === 'hidden' ? 'none' : '';
     if (this.size === 'hidden') return;
-    const px = TILE_PX[this.size];
+    // The parking lot is huge: shrink to fit.
+    const px = TILE_PX[this.size] * Math.min(1, 42 / this.grid.width);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = this.grid.width * px;
     const h = this.grid.height * px;

@@ -9,6 +9,7 @@ import store02 from './level/levels/store-02.json';
 import store03 from './level/levels/store-03.json';
 import store04 from './level/levels/store-04.json';
 import store05 from './level/levels/store-05.json';
+import store06 from './level/levels/store-06.json';
 import { CATALOG } from './level/catalog';
 import { renderItemThumbnails } from './render/thumbnails';
 import { GameView } from './render/view';
@@ -23,8 +24,8 @@ import { TitleScreen } from './ui/title';
 import { loadBest, loadBestSaved, recordRun, recordSaved } from './ui/records';
 
 /** Number keys pick a store; the choice lives in the URL so a reload keeps it. */
-const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02, 'store-03': store03, 'store-04': store04, 'store-05': store05 };
-const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02', Digit3: 'store-03', Digit4: 'store-04', Digit5: 'store-05' };
+const LEVELS: Record<string, unknown> = { 'store-01': store01, 'store-02': store02, 'store-03': store03, 'store-04': store04, 'store-05': store05, 'store-06': store06 };
+const LEVEL_KEYS: Record<string, string> = { Digit1: 'store-01', Digit2: 'store-02', Digit3: 'store-03', Digit4: 'store-04', Digit5: 'store-05', Digit6: 'store-06' };
 const requested = new URLSearchParams(location.search).get('level') ?? 'store-01';
 const levelId = requested in LEVELS ? requested : 'store-01';
 /** The store this one's exit leads to, if any. */
@@ -55,8 +56,9 @@ const newWorld = (level: ParsedLevel): World =>
     cartReserve: level.cartReserve,
     sale: level.sale,
     ballpit: level.ballpit,
-    // Whose kid is where changes every time, or you'd just remember.
-    seed: level.ballpit ? Math.floor(Math.random() * 2 ** 31) : undefined,
+    parking: level.parking,
+    // Whose kid (or which car) is where changes every time, or you'd just remember.
+    seed: level.ballpit || level.parking ? Math.floor(Math.random() * 2 ** 31) : undefined,
   });
 
 try {
@@ -184,6 +186,26 @@ try {
       case 'noKid':
         sfx.extra();
         break;
+      case 'fob':
+        sfx.fob(e.distance);
+        break;
+      case 'honk':
+        sfx.honk(Math.hypot(e.x - world.player.pos.x, e.y - world.player.pos.y));
+        break;
+      case 'carHit':
+        sfx.clang(6);
+        sfx.honk(0);
+        break;
+      case 'cargoTeeter':
+        sfx.creak();
+        break;
+      case 'cargoFell':
+        sfx.tumble();
+        if (e.kid) sfx.wail();
+        break;
+      case 'cargoReloaded':
+        sfx.pickup();
+        break;
       case 'saleOver':
         if (!e.madeIt) sfx.caught();
         break;
@@ -268,9 +290,11 @@ try {
       },
       render(alpha) {
         touch?.setTapToGrab(mode === 'play' && canGrabKid(world), mode === 'play' && kidInReach(world));
-        touch?.setCart(world.phase === 'finished' || mode !== 'play' ? 'hidden' : heldCart(world) ? 'release' : grabbableCart(world) >= 0 ? 'grab' : 'hidden');
+        touch?.setFob(mode === 'play' && world.lot !== undefined && world.phase === 'running', (world.lot?.blink ?? 0) > 0);
+        touch?.setCart(world.lot || world.phase === 'finished' || mode !== 'play' ? 'hidden' : heldCart(world) ? 'release' : grabbableCart(world) >= 0 ? 'grab' : 'hidden');
         view.render(world, alpha);
         hud.update(world);
+        hud.setBeacon(view.beacon(world));
         minimap?.draw(world, exploration, view.cameraYaw);
       },
     },
