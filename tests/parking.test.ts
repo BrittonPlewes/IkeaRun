@@ -59,6 +59,7 @@ describe('the loaded cart', () => {
     expect(heldCart(w)?.contents).toEqual(PARKING.load);
     expect(w.lot!.cargo).toHaveLength(5);
     expect(kidOf(w.lot!).itemId).toBeUndefined();
+    expect(kidOf(w.lot!).name).toBe('Bjorn');
     expect(looseCargo(w.lot!)).toHaveLength(0);
   });
 

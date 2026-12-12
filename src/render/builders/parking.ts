@@ -10,7 +10,7 @@ import { seeded } from './displays';
 import { makeSpeechBubble } from './float-text';
 import { buildItem } from './items';
 import { WALL_HEIGHT } from './level-constants';
-import { buildNpc } from './npc';
+import { buildYourKid } from './npc';
 
 /** The parking lot: parked cars, painted bays, your car's blinkers, and the pile on your cart. */
 export const LOT_LOOK = {
@@ -236,7 +236,7 @@ export class LotView {
       root.add(tilt);
       let sign: THREE.Sprite;
       if (c.itemId === undefined) {
-        tilt.add(buildNpc(13 + c.name.length * 60, 0.2, 'child', 0xffd166, true));
+        tilt.add(buildYourKid(0.2));
         sign = makeSpeechBubble('Come back!');
       } else {
         const item = buildItem(c.itemId);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { KIND_TUNING, type NpcKind } from '../../sim/entities';
+import { COLORS } from '../palette';
 
 /** Muted-but-cheerful shirts so the player's coral stays the standout colour. */
 const SHIRTS = [0x8ecae6, 0x90be6d, 0xf9c74f, 0x577590, 0xcdb4db, 0xf8961e, 0x43aa8b, 0xb5838d, 0x6d6875, 0xa3c4f3];
@@ -17,6 +18,9 @@ const mat = (c: number) => {
   if (!m) matCache.set(c, (m = new THREE.MeshLambertMaterial({ color: c })));
   return m;
 };
+
+/** Bjorn, the same in every store: blond, and dressed like you. */
+export const buildYourKid = (radius: number): THREE.Group => buildNpc(100, radius, 'child', COLORS.playerBody, true);
 
 /**
  * A shopper. Built at the player's proportions (radius 0.3) then scaled.

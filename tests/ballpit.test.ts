@@ -68,6 +68,13 @@ describe('the ball pit', () => {
     for (const d of travelled) expect(d).toBeGreaterThan(15); // not slowed: ~1 tile/s or better, rests included
   });
 
+  it('your kid is always Bjorn, and nobody else is', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const { kids, mine } = world(undefined, seed).pit!;
+      expect(kids.filter((k) => k.name === 'Bjorn')).toEqual([kids[mine]]);
+    }
+  });
+
   it('slows you down, but only in the balls', () => {
     const w = world();
     put(w, 1.5, 3.5);

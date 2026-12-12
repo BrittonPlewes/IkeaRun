@@ -84,6 +84,9 @@ export interface Counter {
 /** Default number of times you can cross the same parent before they complain. */
 export const ANGER_LIMIT = 2;
 
+/** Your kid, in every store. */
+export const YOUR_KID = 'Bjorn';
+/** Everybody else's. */
 export const KID_NAMES = ['Alva', 'Nils', 'Ebba', 'Olle', 'Saga', 'Sixten', 'Maja', 'Viggo', 'Tuva', 'Lukas', 'Freja', 'Elsa', 'Axel', 'Signe'] as const;
 
 /** From the level file. */
@@ -157,7 +160,7 @@ export function createPit(world: World, rules: PitRules): Pit {
   const names: string[] = [...KID_NAMES];
   const start = world.player.pos;
 
-  const addKid = (family: number, look: number) => {
+  const addKid = (family: number, look: number, called?: string) => {
     // Best of a few random spots: away from you and from each other.
     let best = tiles[0];
     let bestGap = -1;
@@ -174,7 +177,7 @@ export function createPit(world: World, rules: PitRules): Pit {
     }
     const x = (best % g.width) + 0.5;
     const y = Math.floor(best / g.width) + 0.5;
-    const name = names.splice(Math.floor(nextFloat(world.rng) * names.length), 1)[0] ?? `Kid ${pit.kids.length + 1}`;
+    const name = called ?? names.splice(Math.floor(nextFloat(world.rng) * names.length), 1)[0] ?? `Kid ${pit.kids.length + 1}`;
     pit.kids.push({
       pos: vec(x, y), prevPos: vec(x, y), vel: vec(), radius: PIT_TUNING.kidRadius, mass: 0.5, facing: nextFloat(world.rng) * Math.PI * 2,
       name, family, state: 'swim', timer: 0, speed: range(world, KIND_TUNING.child.speed), target: vec(x, y),
@@ -183,7 +186,7 @@ export function createPit(world: World, rules: PitRules): Pit {
     return pit.kids.length - 1;
   };
 
-  pit.mine = addKid(-1, Math.floor(nextFloat(world.rng) * 1e6));
+  pit.mine = addKid(-1, Math.floor(nextFloat(world.rng) * 1e6), YOUR_KID);
   world.groups.forEach((group, gi) => {
     if (!group.watch) return;
     pit.families.push({ group: gi, kid: pit.kids.length, anger: 0 });

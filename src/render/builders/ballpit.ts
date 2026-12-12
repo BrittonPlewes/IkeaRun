@@ -6,7 +6,7 @@ import type { World } from '../../sim/world';
 import { shortestAngle } from '../camera';
 import { COLORS } from '../palette';
 import { seeded } from './displays';
-import { buildNpc } from './npc';
+import { buildNpc, buildYourKid } from './npc';
 import { buildTreat } from './play-props';
 
 /**
@@ -145,8 +145,7 @@ export class BallpitView {
     this.root.remove(this.kidGroup);
     this.kidGroup = new THREE.Group();
     this.kids = pit.kids.map((k) => {
-      // Yours dresses like you.
-      const mesh = buildNpc(k.look, k.radius, 'child', k.family < 0 ? COLORS.playerBody : undefined);
+      const mesh = k.family < 0 ? buildYourKid(k.radius) : buildNpc(k.look, k.radius, 'child');
       mesh.visible = false;
       this.kidGroup.add(mesh);
       return { mesh, yaw: -k.facing, y: -1, hoist: 0, from: new THREE.Vector3(), nextPeek: Math.random() * (PIT_LOOK.peekGap[0] + PIT_LOOK.peekGap[1]), peek: 0 };

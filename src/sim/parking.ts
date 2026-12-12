@@ -1,5 +1,5 @@
 import { CART_TUNING, cartCircles, createCarts, heldCart, type Cart } from './cart';
-import { KID_NAMES } from './ballpit';
+import { YOUR_KID } from './ballpit';
 import { resolveCircleVsGrid } from './collision';
 import { nextFloat } from './rng';
 import { createTraffic, type TrafficCar, type TrafficRules } from './traffic';
@@ -157,7 +157,7 @@ export function createLot(world: World, rules: LotRules): Lot {
   return {
     cars: rules.cars,
     mine: far[pick(far.length)],
-    cargo: [...rules.cargo.map((id, i) => item(id, id, LOT_TUNING.grip[i], SPOTS[i])), item(undefined, KID_NAMES[pick(KID_NAMES.length)], LOT_TUNING.kidGrip, [0, 0])],
+    cargo: [...rules.cargo.map((id, i) => item(id, id, LOT_TUNING.grip[i], SPOTS[i])), item(undefined, YOUR_KID, LOT_TUNING.kidGrip, [0, 0])],
     blink: 0,
     cooldown: 0,
     lastVel: vec(),

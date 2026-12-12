@@ -47,6 +47,7 @@ collect listed items, exit fast, avoid breaking/buying extras.
   (`start` zone) and is frozen until go; carts are past it with no reserve. Be in a `finish` zone when
   time runs out or you get nothing; score = dollars saved. Shoppers are faster/heavier, grab stock off
   displays, then head for the finish. No staff. Returns need a short hold against the display.
+- Your kid is always called Bjorn (`YOUR_KID`) and always looks the same (`buildYourKid`); the other kids' names are random.
 - Ball pit (store 5; level `ballpit` block, sim/ballpit.ts): no list. Your kid plus one per waiting family
   (npcGroup `watch`) swim unseen under the balls (`balls` zones); only the surface shows them (heads pop up now and then while they swim; yours has a heart over it).
   A kid that stops moving is somewhere else in the pit once the balls have settled (0.9 s). Wading is

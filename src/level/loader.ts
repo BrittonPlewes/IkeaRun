@@ -288,7 +288,7 @@ function parseBallpit(data: LevelData, grid: Grid, spawn: Vec2, npcGroups: NpcGr
   const balls = ballTiles(grid, (z) => data.zoneDefs[z]?.balls === true);
   const families = npcGroups.filter((g) => g.watch);
   if (families.length === 0) problems.push('the ball pit needs at least one npcGroup with "watch": true (waiting parents, one kid each)');
-  if (families.length >= KID_NAMES.length) problems.push(`the ball pit has at most ${KID_NAMES.length - 1} waiting families`);
+  if (families.length > KID_NAMES.length) problems.push(`the ball pit has at most ${KID_NAMES.length} waiting families`);
   for (const g of npcGroups) if (balls[g.y * grid.width + g.x]) problems.push(`npcGroup at (${g.x}, ${g.y}) must wait outside the balls`);
   if (balls[Math.floor(spawn.y) * grid.width + Math.floor(spawn.x)]) problems.push('the player spawn "P" must be outside the balls');
   const room = balls.reduce((n, b) => n + b, 0);
