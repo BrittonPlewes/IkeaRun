@@ -48,10 +48,10 @@ collect listed items, exit fast, avoid breaking/buying extras.
   time runs out or you get nothing; score = dollars saved. Shoppers are faster/heavier, grab stock off
   displays, then head for the finish. No staff. Returns need a short hold against the display.
 - Ball pit (store 5; level `ballpit` block, sim/ballpit.ts): no list. Your kid plus one per waiting family
-  (npcGroup `watch`) swim unseen under the balls (`balls` zones); only the surface shows them (heads pop up now and then, all in the same plain shirt so they don't say whose). Wading is
+  (npcGroup `watch`) swim unseen under the balls (`balls` zones); only the surface shows them (heads pop up now and then while they swim; yours has a heart over it). Wading is
   0.3x speed (staff too), kids aren't slowed. Space grabs the nearest (touch: tap the joystick any time; it glows red only when a *moving* kid is in reach); yours is held over your head all the way to the exit.
   Grabbing the same parent's kid twice calls staff; bumps use the ordinary patience meter. Parents look at their own
-  kid, which is the only hint. Who's where is random every run.
+  kid, which is a hint too. Who's where is random every run.
   Kiosk: touch the counter to take one treat. Kids who smell it (meatballs 9 tiles, bun 4.5) swim to you, any of
   them; after a moment in arm's reach they eat it (no name given) and dash off. A kid you held up is shy of food for 8 s.
 - Win condition: finish under par time. Only hard fail: getting caught by staff after a complaint.

@@ -29,9 +29,11 @@ export const PIT_LOOK = {
   kidLift: 0.58,
   kidRadius: 0.95,
   /** Now and then a swimmer's head pops up: how high (feet), for how long, and seconds between (min, spread). */
-  peekY: 0.14,
-  peekTime: 1.1,
-  peekGap: [4, 7],
+  peekY: 0.2,
+  /** Phones' balls are bigger, so higher. */
+  peekYCoarse: 0.28,
+  peekTime: 1.6,
+  peekGap: [2, 4],
   /** Around someone wading. */
   wadeLift: 0.2,
   wadeRadius: 0.8,
@@ -75,7 +77,7 @@ export class BallpitView {
   /** Ball indices by tile. */
   private readonly byTile = new Map<number, number[]>();
   private readonly awake = new Set<number>();
-  private kids: { mesh: THREE.Group; yaw: number; y: number; hoist: number; from: THREE.Vector3; nextPeek: number; peek: number; body: THREE.Mesh; shirt: THREE.Material }[] = [];
+  private kids: { mesh: THREE.Group; yaw: number; y: number; hoist: number; from: THREE.Vector3; nextPeek: number; peek: number }[] = [];
   /** Yours, held up, while you've got your kid. */
   private readonly arms = buildArms();
   private readonly heart = heartSprite();
@@ -91,7 +93,7 @@ export class BallpitView {
   private readonly width: number;
   private readonly height: number;
 
-  constructor(level: ParsedLevel, coarse: boolean) {
+  constructor(level: ParsedLevel, private readonly coarse: boolean) {
     const { grid } = level;
     this.width = grid.width;
     this.height = grid.height;
@@ -146,9 +148,8 @@ export class BallpitView {
       // Yours dresses like you.
       const mesh = buildNpc(k.look, k.radius, 'child', k.family < 0 ? COLORS.playerBody : undefined);
       mesh.visible = false;
-      const body = mesh.children[0].children[0] as THREE.Mesh;
       this.kidGroup.add(mesh);
-      return { mesh, yaw: -k.facing, y: -1, hoist: 0, from: new THREE.Vector3(), nextPeek: Math.random() * (PIT_LOOK.peekGap[0] + PIT_LOOK.peekGap[1]), peek: 0, body, shirt: body.material as THREE.Material };
+      return { mesh, yaw: -k.facing, y: -1, hoist: 0, from: new THREE.Vector3(), nextPeek: Math.random() * (PIT_LOOK.peekGap[0] + PIT_LOOK.peekGap[1]), peek: 0 };
     });
     this.root.add(this.kidGroup);
     this.moods.forEach((m) => this.dropMood(m.sprite));
@@ -204,8 +205,6 @@ export class BallpitView {
     pit.kids.forEach((k, i) => {
       const v = this.kids[i];
       if (!v) return;
-      // All alike in the balls, or the shirt would say who's yours before you've grabbed them.
-      v.body.material = k.state === 'swim' ? this.plainShirt : v.shirt;
       if (k.state === 'mine') {
         // Up over your head for all to see, lying across your hands and wriggling happily.
         if (v.hoist === 0) v.from.set(v.mesh.position.x, Math.max(v.y, -0.5), v.mesh.position.z);
@@ -233,10 +232,15 @@ export class BallpitView {
         v.nextPeek = PIT_LOOK.peekGap[0] + Math.random() * PIT_LOOK.peekGap[1];
       }
       // Held up by the armpits, head above the balls, or back under.
-      const goal = k.state === 'up' ? 0.12 : v.peek > 0 ? PIT_LOOK.peekY : -1.1;
+      const goal = k.state === 'up' ? 0.12 : v.peek > 0 ? (this.coarse ? PIT_LOOK.peekYCoarse : PIT_LOOK.peekY) : -1.1;
       v.y += (goal - v.y) * (1 - Math.exp(-dt * 12));
       v.mesh.visible = v.y > -0.95;
       v.mesh.position.set(x, v.y, z);
+      // Yours has a heart over their head whenever it's out.
+      if (i === pit.mine) {
+        this.heart.visible = v.y > -0.25;
+        this.heart.position.set(x, v.y + 1.05 + Math.sin(time * 4) * 0.06, z);
+      }
       v.yaw += shortestAngle(v.yaw, -k.facing) * (1 - Math.exp(-dt * 12));
       v.mesh.rotation.y = v.yaw;
       // The wrong kid wriggles.
@@ -308,7 +312,6 @@ export class BallpitView {
     this.uploaded();
   }
 
-  private readonly plainShirt = new THREE.MeshLambertMaterial({ color: 0xfffaf2 });
   private readonly held = new THREE.Vector3();
   private readonly color = new THREE.Color();
   private readonly m = new THREE.Matrix4();
@@ -344,7 +347,7 @@ export class BallpitView {
   }
 }
 
-/** Floats over you for as long as you've got your kid. */
+/** Floats over your kid: when their head pops up, and for as long as you're carrying them. */
 function heartSprite(): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 96;

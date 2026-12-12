@@ -63,7 +63,7 @@ ones lying still. Add `?touch=1` to the URL to try the phone controls on a deskt
    the carts are first come, first served. Shoppers are faster, shove harder and clear the
    shelves, and nobody calls staff on you.
 5. **The Ball Pit**: shopping's done; now collect your kid. They're somewhere under the balls with
-   everyone else's, and all you can see is the surface moving. Wade in (slowly), grab one with
+   everyone else's, and all you can see is the surface moving, and a head popping up now and then (yours has a heart over it). Wade in (slowly), grab one with
    Space, and carry yours to the exit over your head. Grab someone else's and their parent gets cross; cross the
    same parent twice and they call the staff. Parents watch their own kid, so the one nobody
    is watching is yours. Or pick up food at the kiosk: meatballs draw kids from all over, a
