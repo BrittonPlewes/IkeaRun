@@ -43,6 +43,9 @@ export const PIT_LOOK = {
   glow: 0.35,
   /** Height (tiles) at which a ball is fully lit. */
   litAt: 0.3,
+  /** Your kid, once found: held this high over your feet, hoisted there in this many seconds. */
+  holdHeight: 1.55,
+  hoistTime: 0.3,
   colors: [0xef476f, 0xffd166, 0x118ab2, 0x06d6a0, 0xff8c42],
 } as const;
 
@@ -68,7 +71,10 @@ export class BallpitView {
   /** Ball indices by tile. */
   private readonly byTile = new Map<number, number[]>();
   private readonly awake = new Set<number>();
-  private kids: { mesh: THREE.Group; yaw: number; y: number }[] = [];
+  private kids: { mesh: THREE.Group; yaw: number; y: number; hoist: number; from: THREE.Vector3 }[] = [];
+  /** Yours, held up, while you've got your kid. */
+  private readonly arms = buildArms();
+  private readonly heart = heartSprite();
   private kidGroup = new THREE.Group();
   private moods = new Map<number, { sprite: THREE.Sprite; anger: number }>();
   /** What you're holding, and rings spreading over the balls as far as it can be smelled. */
@@ -125,7 +131,7 @@ export class BallpitView {
     const floor = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshLambertMaterial({ color: 0x2f5d8a }), tiles.length);
     const m = new THREE.Matrix4();
     tiles.forEach((t, k) => floor.setMatrixAt(k, m.makeTranslation((t % grid.width) + 0.5, L.surface - radius - 0.06, Math.floor(t / grid.width) + 0.5)));
-    this.root.add(floor, this.kidGroup, ...Object.values(this.treats), ...this.rings);
+    this.root.add(floor, this.kidGroup, ...Object.values(this.treats), ...this.rings, this.heart);
   }
 
   reset(world: World): void {
@@ -137,7 +143,7 @@ export class BallpitView {
       const mesh = buildNpc(k.look, k.radius, 'child', k.family < 0 ? COLORS.playerBody : undefined);
       mesh.visible = false;
       this.kidGroup.add(mesh);
-      return { mesh, yaw: -k.facing, y: -1 };
+      return { mesh, yaw: -k.facing, y: -1, hoist: 0, from: new THREE.Vector3() };
     });
     this.root.add(this.kidGroup);
     this.moods.forEach((m) => this.dropMood(m.sprite));
@@ -158,10 +164,10 @@ export class BallpitView {
     return world.pit && inBalls(world.grid, world.pit, x, z) ? PIT_LOOK.wadeDepth : 0;
   }
 
-  update(world: World, alpha: number, dt: number, time: number): void {
+  update(world: World, player: THREE.Object3D, alpha: number, dt: number, time: number): void {
     const pit = world.pit;
     if (!pit) return;
-    this.poseKids(world, pit, alpha, dt, time);
+    this.poseKids(pit, player, alpha, dt, time);
     this.stir(world, pit, dt, time);
     this.showMoods(world, pit, time);
   }
@@ -186,19 +192,37 @@ export class BallpitView {
   }
 
   /** Only kids you've pulled up are ever visible. */
-  private poseKids(world: World, pit: Pit, alpha: number, dt: number, time: number): void {
+  private poseKids(pit: Pit, player: THREE.Object3D, alpha: number, dt: number, time: number): void {
+    const pose = player.children[0];
+    if (this.arms.parent !== pose) pose.add(this.arms);
+    this.arms.visible = this.heart.visible = pit.kids[pit.mine].state === 'mine';
     pit.kids.forEach((k, i) => {
       const v = this.kids[i];
       if (!v) return;
+      if (k.state === 'mine') {
+        // Up over your head for all to see, lying across your hands and wriggling happily.
+        if (v.hoist === 0) v.from.set(v.mesh.position.x, Math.max(v.y, -0.5), v.mesh.position.z);
+        v.hoist = Math.min(1, v.hoist + dt / PIT_LOOK.hoistTime);
+        player.updateMatrixWorld(true);
+        const held = pose.localToWorld(this.held.set(0, PIT_LOOK.holdHeight + Math.abs(Math.sin(time * 6)) * 0.05, 0));
+        const t = 1 - (1 - v.hoist) ** 3;
+        v.mesh.visible = true;
+        v.mesh.position.lerpVectors(v.from, held, t);
+        v.yaw = player.rotation.y;
+        v.mesh.rotation.y = v.yaw;
+        const body = v.mesh.children[0];
+        body.rotation.x = t * (Math.PI / 2 + Math.sin(time * 9) * 0.12);
+        body.position.z = -0.62 * t; // centred on your hands, not standing on them
+        this.heart.position.set(v.mesh.position.x, v.mesh.position.y + 0.6 + Math.sin(time * 4) * 0.06, v.mesh.position.z);
+        return;
+      }
       const x = k.prevPos.x + (k.pos.x - k.prevPos.x) * alpha;
       const z = k.prevPos.y + (k.pos.y - k.prevPos.y) * alpha;
-      // Held up by the armpits, waded along by the hand, or back under.
-      const goal = k.state === 'up' ? 0.12 : k.state === 'mine' ? -BallpitView.depthAt(world, x, z) * 0.55 : -1.1;
+      // Held up by the armpits, or back under.
+      const goal = k.state === 'up' ? 0.12 : -1.1;
       v.y += (goal - v.y) * (1 - Math.exp(-dt * 12));
       v.mesh.visible = v.y > -0.95;
-      const speed = Math.hypot(k.vel.x, k.vel.y);
-      const skip = k.state === 'mine' ? Math.abs(Math.sin(time * 11)) * 0.12 * Math.min(1, speed / 2) : 0;
-      v.mesh.position.set(x, v.y + skip, z);
+      v.mesh.position.set(x, v.y, z);
       v.yaw += shortestAngle(v.yaw, -k.facing) * (1 - Math.exp(-dt * 12));
       v.mesh.rotation.y = v.yaw;
       // The wrong kid wriggles.
@@ -211,6 +235,7 @@ export class BallpitView {
     const L = PIT_LOOK;
     const sources: Source[] = [];
     pit.kids.forEach((k) => {
+      if (k.state === 'mine') return; // clear of the balls
       const speed = Math.hypot(k.vel.x, k.vel.y);
       // A kid at your food makes a commotion even while treading water.
       const stir = Math.max(Math.min(1.25, speed / 1.8), k.nibble > 0 ? 1.1 : 0);
@@ -269,6 +294,7 @@ export class BallpitView {
     this.uploaded();
   }
 
+  private readonly held = new THREE.Vector3();
   private readonly color = new THREE.Color();
   private readonly m = new THREE.Matrix4();
   private place(i: number): void {
@@ -301,6 +327,43 @@ export class BallpitView {
     s.material.map?.dispose();
     s.material.dispose();
   }
+}
+
+/** Floats over you for as long as you've got your kid. */
+function heartSprite(): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const ctx = canvas.getContext('2d')!;
+  ctx.beginPath();
+  ctx.moveTo(48, 84);
+  ctx.bezierCurveTo(-14, 42, 14, -6, 48, 26);
+  ctx.bezierCurveTo(82, -6, 110, 42, 48, 84);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#fffaf2';
+  ctx.stroke();
+  ctx.fillStyle = '#ef476f';
+  ctx.fill();
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  sprite.scale.setScalar(0.6);
+  sprite.renderOrder = 8;
+  return sprite;
+}
+
+/** The player's arms, straight up (the model faces +x). Only there when there's a kid to hold. */
+function buildArms(): THREE.Group {
+  const g = new THREE.Group();
+  const geo = new THREE.CapsuleGeometry(0.065, 0.55, 3, 8);
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: COLORS.playerHead }));
+    arm.position.set(0, 1.08, side * 0.28);
+    arm.rotation.x = -side * 0.12; // hands in, under the kid
+    arm.castShadow = true;
+    g.add(arm);
+  }
+  return g;
 }
 
 /** "!" pips on a pill: how many times they've been crossed, out of how many they'll stand. */

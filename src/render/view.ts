@@ -293,7 +293,7 @@ export class GameView {
       lean.rotation.x = n.stumble > 0 ? Math.sin(n.stumble * 25) * 0.15 : 0;
     });
 
-    this.ballpit?.update(world, alpha, dt, now / 1000);
+    this.ballpit?.update(world, this.player, alpha, dt, now / 1000);
     this.ballpit?.showTreat(world, this.player, now / 1000);
     this.renderBubbles(world, dt);
     this.renderCarts(world, alpha, dt);

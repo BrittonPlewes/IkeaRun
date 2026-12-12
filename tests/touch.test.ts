@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { TOUCH_TUNING, stickToMove } from '../src/input/touch';
+import { TOUCH_TUNING, isTap, stickToMove } from '../src/input/touch';
 import { CAMERA_TUNING, fovFor } from '../src/render/camera';
+
+describe('tapping the joystick', () => {
+  it('a short still touch is a tap; holding or dragging is steering', () => {
+    expect(isTap(120, 4)).toBe(true);
+    expect(isTap(TOUCH_TUNING.tapTime + 50, 0)).toBe(false);
+    expect(isTap(120, TOUCH_TUNING.tapSlop + 5)).toBe(false);
+  });
+});
 
 describe('touch joystick', () => {
   const R = TOUCH_TUNING.radius;

@@ -48,7 +48,8 @@ drag (a touch anywhere else works too, and the stick jumps there).
 How far you drag sets your speed. With a cart it works the same way: point where you want to go
 and the cart swings round and rolls that way (pull straight back to brake and back up). A **Grab cart** / **Let go** button
 appears when a cart is in reach, and the buttons along the bottom restart, resize the map, toggle
-sound and switch stores. Add `?touch=1` to the URL to try the phone controls on a desktop.
+sound and switch stores. In the ball pit the
+joystick glows red when a kid is in reach: tap it to grab them. Add `?touch=1` to the URL to try the phone controls on a desktop.
 
 ### Stores
 
@@ -62,7 +63,7 @@ sound and switch stores. Add `?touch=1` to the URL to try the phone controls on 
    shelves, and nobody calls staff on you.
 5. **The Ball Pit**: shopping's done; now collect your kid. They're somewhere under the balls with
    everyone else's, and all you can see is the surface moving. Wade in (slowly), grab one with
-   Space, and drag yours to the exit. Grab someone else's and their parent gets cross; cross the
+   Space, and carry yours to the exit over your head. Grab someone else's and their parent gets cross; cross the
    same parent twice and they call the staff. Parents watch their own kid, so the one nobody
    is watching is yours. Or pick up food at the kiosk: meatballs draw kids from all over, a
    cinnamon bun only those close by. Grab them before they eat it, or you'll need another.

@@ -49,7 +49,7 @@ collect listed items, exit fast, avoid breaking/buying extras.
   displays, then head for the finish. No staff. Returns need a short hold against the display.
 - Ball pit (store 5; level `ballpit` block, sim/ballpit.ts): no list. Your kid plus one per waiting family
   (npcGroup `watch`) swim unseen under the balls (`balls` zones); only the surface shows them. Wading is
-  0.3x speed (staff too), kids aren't slowed. Space grabs the nearest; yours trails you to the exit.
+  0.3x speed (staff too), kids aren't slowed. Space grabs the nearest (touch: the joystick glows red when a kid is in reach, tap it); yours is held over your head all the way to the exit.
   Grabbing the same parent's kid twice calls staff; bumps use the ordinary patience meter. Parents look at their own
   kid, which is the only hint. Who's where is random every run.
   Kiosk: touch the counter to take one treat. Kids who smell it (meatballs 9 tiles, bun 4.5) swim to you, any of

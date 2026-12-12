@@ -11,10 +11,13 @@ export const TOUCH_TUNING = {
   radius: 60,
   /** Fraction of `radius` that counts as standing still. */
   deadzone: 0.15,
+  /** A touch this short (ms) that moves no further than this (px) is a tap, not steering. */
+  tapTime: 300,
+  tapSlop: 16,
 } as const;
 
 export type TouchAction = 'start' | 'grab' | 'restart' | 'sound';
-export type CartButton = 'hidden' | 'grab' | 'release' | 'kid';
+export type CartButton = 'hidden' | 'grab' | 'release';
 
 /** A phone or tablet: the main pointer is a finger. `?touch=1` / `?touch=0` in the URL forces it either way. */
 export function isTouchDevice(): boolean {
@@ -32,6 +35,9 @@ export function stickToMove(dx: number, dy: number, radius: number = TOUCH_TUNIN
   return { forward: -dy * k, right: dx * k };
 }
 
+/** Was a touch that lasted `ms` and strayed at most `travel` px a tap? */
+export const isTap = (ms: number, travel: number): boolean => ms <= TOUCH_TUNING.tapTime && travel <= TOUCH_TUNING.tapSlop;
+
 export class TouchControls {
   private readonly pad: HTMLDivElement;
   private readonly ui: HTMLDivElement;
@@ -40,7 +46,9 @@ export class TouchControls {
   private readonly cart: HTMLButtonElement;
   private readonly soundBtn: HTMLButtonElement;
   private readonly pressed = new Set<TouchAction>();
-  private stick: { id: number; ox: number; oy: number; x: number; y: number } | null = null;
+  private stick: { id: number; ox: number; oy: number; x: number; y: number; since: number; travel: number; armed: boolean } | null = null;
+  /** Something's in reach: tapping the stick grabs it. */
+  private armed = false;
   private cartState: CartButton = 'hidden';
 
   /** onStore: a store button was tapped (its level id). */
@@ -53,7 +61,9 @@ export class TouchControls {
     // (and stay off the player and the list). A touch anywhere else still works: it floats there.
     this.base = div('touch-stick home');
     this.knob = div('touch-knob');
-    this.base.append(this.knob);
+    const label = div('touch-tap');
+    label.textContent = 'Tap to grab';
+    this.base.append(this.knob, label);
     this.pad.append(this.base);
     this.pad.addEventListener('pointerdown', (e) => this.down(e));
     this.pad.addEventListener('pointermove', (e) => this.moveTo(e));
@@ -101,7 +111,14 @@ export class TouchControls {
     if (state === this.cartState) return;
     this.cartState = state;
     this.cart.classList.toggle('show', state !== 'hidden');
-    if (state !== 'hidden') this.cart.textContent = state === 'kid' ? 'Grab!' : state === 'grab' ? 'Grab cart' : 'Let go';
+    if (state !== 'hidden') this.cart.textContent = state === 'grab' ? 'Grab cart' : 'Let go';
+  }
+
+  /** The stick glows red while a tap on it would grab something. */
+  setTapToGrab(on: boolean): void {
+    if (on === this.armed) return;
+    this.armed = on;
+    this.base.classList.toggle('armed', on);
   }
 
   setMuted(muted: boolean): void {
@@ -117,7 +134,7 @@ export class TouchControls {
     } catch {
       // Some browsers refuse capture for synthetic or already-ended pointers; moves still arrive on the pad.
     }
-    this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+    this.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY, since: performance.now(), travel: 0, armed: this.armed };
     this.base.classList.remove('home');
     this.base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
     this.knob.style.transform = '';
@@ -132,12 +149,16 @@ export class TouchControls {
     const dx = s.x - s.ox;
     const dy = s.y - s.oy;
     const len = Math.hypot(dx, dy);
+    s.travel = Math.max(s.travel, len);
     const k = len > TOUCH_TUNING.radius ? TOUCH_TUNING.radius / len : 1;
     this.knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
   }
 
   private up(e: PointerEvent): void {
-    if (!this.stick || e.pointerId !== this.stick.id) return;
+    const s = this.stick;
+    if (!s || e.pointerId !== s.id) return;
+    // Glowing when the thumb came down is enough: it may have gone out by the time it lifts.
+    if (e.type === 'pointerup' && (s.armed || this.armed) && isTap(performance.now() - s.since, s.travel)) this.pressed.add('grab');
     this.stick = null;
     this.base.style.transform = '';
     this.knob.style.transform = '';

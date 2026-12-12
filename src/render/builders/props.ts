@@ -5,7 +5,7 @@ import { FURNITURE, type ZoneColors } from '../palette';
 import type { BoxBatch } from './batch';
 import { buildWardrobe } from './disguises';
 import { seeded } from './displays';
-import { bench, climbNet, climbTower, kiosk, playTunnel, railing } from './play-props';
+import { bench, climbNet, climbTower, kiosk, kioskSign, playTunnel, railing } from './play-props';
 
 const WOOD = 0xc8a27a;
 const DARK = 0x2b2d42;
@@ -236,6 +236,9 @@ export function addProp(batch: BoxBatch, extras: THREE.Group, prop: PlacedProp, 
       break;
     case 'bench':
       bench(p);
+      break;
+    case 'kiosksign':
+      kioskSign(p, extras);
       break;
     case 'kiosk':
       kiosk(p, extras);

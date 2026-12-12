@@ -9,7 +9,7 @@ import type { World } from './world';
 /**
  * The ball pit: your kid's in there somewhere, under the balls, along with
  * everyone else's. Nobody can see them, only the balls heaving as they swim
- * about. Wade in (slowly), grab one and see. Yours: drag them to the exit.
+ * about. Wade in (slowly), grab one and see. Yours: carry them to the exit.
  * Someone else's: their parent gets cross, and a parent who's been crossed
  * twice calls the staff on you.
  *
@@ -21,8 +21,8 @@ export const PIT_TUNING = {
   wade: 0.3,
   /** Staff wade too. */
   staffWade: 0.3,
-  /** Speed with a kid in tow, on top of that. */
-  drag: 0.8,
+  /** Speed with your kid over your head, on top of that. */
+  carry: 0.8,
   kidRadius: 0.2,
   kidAccel: 9,
   /** Chance per second of a kid lying low (the balls go still), and for how long. */
@@ -35,14 +35,14 @@ export const PIT_TUNING = {
   snakeRate: 4,
   /** How far you can reach under the balls, between centres. */
   reach: 0.95,
+  /** Once you go for it you stretch this much further, so a kid who was in reach as you decided still is. */
+  lunge: 0.25,
   /** Seconds between grabs, so you can't just rake the whole pit. */
   grabCooldown: 0.6,
   /** The wrong kid: held up this long, then they dive and dash off at this many times their speed. */
   heldUp: 1.1,
   dashTime: 1.2,
   dashSpeed: 1.5,
-  /** Your kid trails this far behind you. */
-  leash: 0.55,
   /** How far from you the kids start, at least. */
   startClear: 5,
   /** A kid you've held up won't fall for food for a while. */
@@ -89,7 +89,7 @@ export interface PitKid extends Body {
   name: string;
   /** Whose: index into families, or -1 for yours. */
   family: number;
-  /** swim: under the balls. up: held up by you, not yours. mine: found, and being dragged along. */
+  /** swim: under the balls. up: held up by you, not yours. mine: found, and held over your head. */
   state: 'swim' | 'up' | 'mine';
   /** Seconds left held up. */
   timer: number;
@@ -181,17 +181,17 @@ export function createPit(world: World, rules: PitRules): Pit {
   return pit;
 }
 
-/** Are you dragging your kid along? */
+/** Are you carrying your kid? */
 export const hasKid = (world: World): boolean => world.pit !== undefined && world.pit.kids[world.pit.mine].state === 'mine';
 
 /** The most any parent has been crossed. */
 export const worstAnger = (pit: Pit): number => pit.families.reduce((n, f) => Math.max(n, f.anger), 0);
 
-/** Speed multiplier where the player is: wading, and/or dragging a kid. */
+/** Speed multiplier where the player is: wading, and/or carrying a kid. */
 export function pitSpeedFactor(world: World): number {
   if (!world.pit) return 1;
   const p = world.player.pos;
-  return (inBalls(world.grid, world.pit, p.x, p.y) ? PIT_TUNING.wade : 1) * (hasKid(world) ? PIT_TUNING.drag : 1);
+  return (inBalls(world.grid, world.pit, p.x, p.y) ? PIT_TUNING.wade : 1) * (hasKid(world) ? PIT_TUNING.carry : 1);
 }
 
 /** In (or right at the edge of) the balls with your hands free: you can have a feel about. */
@@ -203,6 +203,14 @@ export function canGrabKid(world: World): boolean {
   return [[0, 0], [e, 0], [-e, 0], [0, e], [0, -e]].some(([dx, dy]) => inBalls(world.grid, pit, x + dx, y + dy));
 }
 
+/** Is there a kid under the balls within reach, and are you ready to grab? */
+export function kidInReach(world: World): boolean {
+  const pit = world.pit;
+  if (!pit || pit.cooldown > 0 || !canGrabKid(world)) return false;
+  const p = world.player.pos;
+  return pit.kids.some((k) => k.state === 'swim' && Math.hypot(k.pos.x - p.x, k.pos.y - p.y) <= PIT_TUNING.reach);
+}
+
 /** Reach under the balls and pull up the nearest kid. */
 export function grabKid(world: World): void {
   const pit = world.pit;
@@ -210,7 +218,7 @@ export function grabKid(world: World): void {
   pit.cooldown = PIT_TUNING.grabCooldown;
   const p = world.player.pos;
   let best: PitKid | undefined;
-  let bestD: number = PIT_TUNING.reach;
+  let bestD: number = PIT_TUNING.reach + PIT_TUNING.lunge;
   for (const k of pit.kids) {
     const d = Math.hypot(k.pos.x - p.x, k.pos.y - p.y);
     if (k.state !== 'swim' || d > bestD) continue;
@@ -315,7 +323,7 @@ function followScent(world: World, pit: Pit, k: PitKid, field: Int16Array): void
   k.target.y = Math.floor(next / width) + 0.5;
 }
 
-/** Kids swim about, get held up, or trail along behind you. Runs after the player has moved. */
+/** Kids swim about, get held up, or ride over your head. Runs after the player has moved. */
 export function updateKids(world: World, dt: number): void {
   const pit = world.pit!;
   const t = PIT_TUNING;
@@ -327,7 +335,7 @@ export function updateKids(world: World, dt: number): void {
 
   for (const k of pit.kids) {
     if (k.state === 'mine') {
-      trail(world, k, dt);
+      carry(world, k);
       continue;
     }
     if (k.state === 'up') {
@@ -392,20 +400,14 @@ export function updateKids(world: World, dt: number): void {
   }
 }
 
-/** Dragged by the hand: keeps within arm's length behind you, round corners too. */
-function trail(world: World, k: PitKid, dt: number): void {
-  const p = world.player.pos;
-  const dx = p.x - k.pos.x;
-  const dy = p.y - k.pos.y;
-  const d = Math.hypot(dx, dy);
-  if (d > PIT_TUNING.leash) {
-    k.pos.x += (dx / d) * (d - PIT_TUNING.leash);
-    k.pos.y += (dy / d) * (d - PIT_TUNING.leash);
-    k.facing = Math.atan2(dy, dx);
-  }
-  resolveCircleVsGrid(world.grid, k.pos, k.vel, k.radius);
-  k.vel.x = (k.pos.x - k.prevPos.x) / dt;
-  k.vel.y = (k.pos.y - k.prevPos.y) / dt;
+/** Held over your head: goes where you go. */
+function carry(world: World, k: PitKid): void {
+  const p = world.player;
+  k.pos.x = p.pos.x;
+  k.pos.y = p.pos.y;
+  k.vel.x = p.vel.x;
+  k.vel.y = p.vel.y;
+  k.facing = p.facing;
 }
 
 /** Somewhere else in the pit they can swim straight to; away from you if they're fleeing. */

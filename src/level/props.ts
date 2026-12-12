@@ -8,7 +8,7 @@ export type PropKind =
   | 'counter' | 'fridge' | 'island' | 'dining'
   | 'rug'
   // The play place.
-  | 'climbtower' | 'climbnet' | 'playtunnel' | 'railing' | 'bench' | 'kiosk';
+  | 'climbtower' | 'climbnet' | 'playtunnel' | 'railing' | 'bench' | 'kiosk' | 'kiosksign';
 
 /** flat: lies on the floor and can be walked over. Otherwise it stands on shelving tiles "=" and is solid. */
 export const PROP_RULES: Record<PropKind, { flat: boolean }> = {
@@ -31,6 +31,8 @@ export const PROP_RULES: Record<PropKind, { flat: boolean }> = {
   railing: { flat: false },
   bench: { flat: false },
   kiosk: { flat: false },
+  /** Signpost for the kiosk: big arrow pointing to the left as you read it. */
+  kiosksign: { flat: false },
 };
 export const PROP_KINDS = Object.keys(PROP_RULES) as PropKind[];
 

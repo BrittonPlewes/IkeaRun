@@ -147,6 +147,21 @@ export function kiosk(p: Painter, extras: THREE.Group): void {
   put(p, extras, clerk, 0.15, 0, back + 0.55);
 }
 
+/** Signpost: a big arrow board pointing left (as you read it) to the kiosk, with what's on offer piled on top. */
+export function kioskSign(p: Painter, extras: THREE.Group): void {
+  p.box(0, 0, 0, 0.6, 0.1, 0.6, STEEL);
+  p.box(0, 0.1, 0, 0.12, 1.5, 0.12, ROPE);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.16), new THREE.MeshBasicMaterial({ map: arrowTexture(), transparent: true, side: THREE.DoubleSide }));
+  board.rotation.x = -0.5;
+  put(p, extras, board, -0.1, 1.75, 0.1);
+  for (const [treat, x] of [['meatballs', -0.45], ['bun', 0.5]] as const) {
+    const t = buildTreat(treat);
+    t.scale.setScalar(1.7);
+    t.rotation.x = 0.35;
+    put(p, extras, t, x, 2.35, -0.2);
+  }
+}
+
 /** A treat from the kiosk, as carried: a paper tray of meatballs, or one big cinnamon bun. */
 export function buildTreat(treat: 'meatballs' | 'bun'): THREE.Group {
   const g = new THREE.Group();
@@ -167,6 +182,34 @@ export function buildTreat(treat: 'meatballs' | 'bun'): THREE.Group {
     add(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 10), 0xd99a4e, 0, 0.08, 0);
   }
   return g;
+}
+
+function arrowTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1000;
+  canvas.height = 400;
+  const ctx = canvas.getContext('2d')!;
+  ctx.beginPath();
+  for (const [x, y] of [[20, 200], [230, 20], [230, 70], [980, 70], [980, 330], [230, 330], [230, 380]]) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 28;
+  ctx.strokeStyle = '#ffd166';
+  ctx.stroke();
+  ctx.fillStyle = '#d62246';
+  ctx.fill();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fffaf2';
+  ctx.font = "900 112px ui-rounded, 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText('MEATBALLS', 580, 150, 740);
+  ctx.fillStyle = '#ffd166';
+  ctx.font = "900 86px ui-rounded, 'Segoe UI', system-ui, sans-serif";
+  ctx.fillText('& cinnamon buns', 580, 258, 740);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
 }
 
 function signTexture(): THREE.CanvasTexture {

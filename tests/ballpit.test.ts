@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import store05 from '../src/level/levels/store-05.json';
 import { parseLevel, type ParsedLevel } from '../src/level/loader';
 import type { LevelData, LevelObject } from '../src/level/schema';
-import { PIT_TUNING, grabKid, hasKid, inBalls } from '../src/sim/ballpit';
+import { PIT_TUNING, grabKid, hasKid, inBalls, kidInReach } from '../src/sim/ballpit';
 import { PLAYER_TUNING } from '../src/sim/entities';
 import type { InputFrame } from '../src/sim/input';
 import { SIM_DT, createWorld, startRun, stepWorld, type World } from '../src/sim/world';
@@ -78,7 +78,7 @@ describe('the ball pit', () => {
     expect(w.player.vel.x).toBeCloseTo(PLAYER_TUNING.maxSpeed * PIT_TUNING.wade, 1);
   });
 
-  it('yours comes along, and leaving together wins; leaving alone does not', () => {
+  it('yours is carried along, and leaving together wins; leaving alone does not', () => {
     const w = world();
     put(w, 1.5, 3.5);
     expect(run(w, 0.5, { moveX: -1, moveY: 0 }).some((e) => e.type === 'noKid')).toBe(true);
@@ -91,7 +91,7 @@ describe('the ball pit', () => {
     expect(w.outcome).toBe('collected');
     expect(events.some((e) => e.type === 'runFinished')).toBe(true);
     const k = w.pit!.kids[w.pit!.mine];
-    expect(Math.hypot(k.pos.x - w.player.pos.x, k.pos.y - w.player.pos.y)).toBeLessThan(1);
+    expect(Math.hypot(k.pos.x - w.player.pos.x, k.pos.y - w.player.pos.y)).toBeLessThan(0.01);
   });
 
   it('the wrong kid crosses their parent; the second time, staff come', () => {
@@ -143,6 +143,23 @@ describe('the ball pit', () => {
     expect(() => parseLevel(pitLevel({ shoppingList: ['BLÖRKA'] }))).toThrow(/no shopping list/);
     expect(() => parseLevel(pitLevel({}, []))).toThrow(/waiting parents/);
     expect(() => parseLevel(pitLevel({ zones: TILES.map(() => 'B'.repeat(16)) }))).toThrow(/outside the balls/);
+  });
+});
+
+describe('knowing when to grab', () => {
+  it('says so only when a kid is in reach, and they still are if they swim on a touch', () => {
+    const w = world();
+    const [a, b] = w.pit!.kids;
+    b.pos.x = 14.5; b.pos.y = 3.5;
+    put(w, 7, 3.5);
+    a.pos.x = 7 + PIT_TUNING.reach + 0.1; a.pos.y = 3.5;
+    expect(kidInReach(w)).toBe(false);
+    a.pos.x = 7 + PIT_TUNING.reach - 0.05;
+    expect(kidInReach(w)).toBe(true);
+    a.pos.x += 0.2;
+    grabKid(w);
+    expect(a.state).not.toBe('swim');
+    expect(kidInReach(w)).toBe(false); // hands busy
   });
 });
 
