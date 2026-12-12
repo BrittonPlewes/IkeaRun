@@ -32,7 +32,7 @@ export const PIT_LOOK = {
   peekY: 0.2,
   /** Phones' balls are bigger, so higher. */
   peekYCoarse: 0.28,
-  peekTime: 1.6,
+  peekTime: 0.7,
   peekGap: [2, 4],
   /** Around someone wading. */
   wadeLift: 0.2,
