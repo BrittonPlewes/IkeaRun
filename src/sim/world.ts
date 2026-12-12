@@ -4,6 +4,7 @@ import {
   itemsWithYou, removeFromPlayer, resolveRigVsGrid, rigMass, rigOf, rollParkedCart, steerHeldCart, syncHeldCart,
   type Cart, type CartDef, type CartProxy,
 } from './cart';
+import { createPit, grabKid, pitSpeedFactor, updateKids, updatePitExit, type Pit, type PitRules } from './ballpit';
 import { resolveCircleVsGrid } from './collision';
 import { solveContacts } from './contacts';
 import { blocksShopper, removeExitedNpcs, spawnCrowd, steerCrowd, type NpcGroupDef } from './crowd';
@@ -44,6 +45,8 @@ export interface WorldInit {
   cartReserve?: number;
   /** Sale day (no list, a countdown, everything discounted). See sale.ts. */
   sale?: SaleRules;
+  /** The ball pit (no list: find your kid and bring them out). See ballpit.ts. */
+  ballpit?: PitRules;
 }
 
 export interface World {
@@ -55,11 +58,14 @@ export interface World {
   phase: Phase;
   /**
    * How a finished run ended: through the checkout, or escorted out by staff;
-   * on sale day, past the finish line when time ran out (sale), or not (missed).
+   * on sale day, past the finish line when time ran out (sale), or not (missed);
+   * from the ball pit, out of the door with your kid (collected).
    */
-  outcome: 'checkout' | 'caught' | 'sale' | 'missed' | undefined;
+  outcome: 'checkout' | 'caught' | 'sale' | 'missed' | 'collected' | undefined;
   /** Sale day rules, if this is one. */
   sale: SaleRules | undefined;
+  /** The ball pit and who's in it, if this store has one. */
+  pit: Pit | undefined;
   startTick: number;
   endTick: number;
   currentZone: string | undefined;
@@ -133,6 +139,7 @@ export function createWorld(init: WorldInit): World {
     phase: 'ready',
     outcome: undefined,
     sale: init.sale,
+    pit: undefined,
     startTick: 0,
     endTick: 0,
     currentZone: undefined,
@@ -160,6 +167,7 @@ export function createWorld(init: WorldInit): World {
     events: [],
   };
   spawnCrowd(world, init.npcGroups ?? []);
+  if (init.ballpit) world.pit = createPit(world, init.ballpit);
   return world;
 }
 
@@ -200,12 +208,16 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   savePrev(p.pos, p.prevPos);
   for (const n of world.npcs) savePrev(n.pos, n.prevPos);
   for (const s of world.staff) savePrev(s.pos, s.prevPos);
+  for (const k of world.pit?.kids ?? []) savePrev(k.pos, k.prevPos);
   for (const c of world.carts) {
     savePrev(c.pos, c.prevPos);
     c.prevHeading = c.heading;
   }
   const playing = world.phase !== 'finished';
-  if (playing && input.grab) grabOrRelease(world);
+  if (playing && input.grab) {
+    if (world.pit) grabKid(world);
+    else grabOrRelease(world);
+  }
   const held = heldCart(world);
   const control = p.stagger > 0 ? PLAYER_TUNING.staggerControl : 1;
   if (held) {
@@ -245,6 +257,8 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   syncPushedCarts(world);
   for (const s of world.staff) resolveCircleVsGrid(world.grid, s.pos, s.vel, s.radius);
 
+  if (world.pit && crowdActive) updateKids(world, dt);
+
   // 4. Game rules.
   updateDecoyThud(world, input);
   updateZone(world);
@@ -254,7 +268,9 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   }
   if (world.phase === 'running') {
     updatePickups(world, dt);
-    if (!world.sale) updateCheckout(world);
+    if (world.pit) {
+      if (updatePitExit(world)) collected(world);
+    } else if (!world.sale) updateCheckout(world);
   }
   if (world.sale) {
     shoppersGrab(world, dt);
@@ -266,6 +282,15 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
     world.endTick = world.tick;
     world.events.push({ type: 'caught', seconds: elapsedSeconds(world) });
   }
+}
+
+/** Out of the door with your kid. */
+function collected(world: World): void {
+  world.phase = 'finished';
+  world.outcome = 'collected';
+  world.endTick = world.tick;
+  const seconds = elapsedSeconds(world);
+  world.events.push({ type: 'runFinished', seconds, penalty: 0, total: seconds, spent: 0, budget: world.budget });
 }
 
 /** A cart hitting a floor item hard enough smashes it, unless it's something you still need (then it just goes in the cart). */
@@ -301,7 +326,7 @@ function steerPlayer(world: World, input: InputFrame, dt: number): void {
   // Accelerate toward the target velocity, capped per step. Staggering dulls control.
   const control = p.stagger > 0 ? PLAYER_TUNING.staggerControl : 1;
   p.stagger = Math.max(0, p.stagger - dt);
-  const top = PLAYER_TUNING.maxSpeed * carrySpeedFactor(handItems(world));
+  const top = PLAYER_TUNING.maxSpeed * carrySpeedFactor(handItems(world)) * pitSpeedFactor(world);
   const tx = ix * top;
   const ty = iy * top;
   let dvx = tx - p.vel.x;

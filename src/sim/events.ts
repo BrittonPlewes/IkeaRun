@@ -43,4 +43,12 @@ export type SimEvent =
   /** Sale day: a shopper took something off a display (at x, y). */
   | { type: 'shopperGrabbed'; npc: number; itemId: string; shelf: number; x: number; y: number }
   /** Sale day: the clock ran out. madeIt: past the finish line; items: what you got (none if you didn't make it). */
-  | { type: 'saleOver'; madeIt: boolean; items: string[]; spent: number; saved: number; budget: number };
+  | { type: 'saleOver'; madeIt: boolean; items: string[]; spent: number; saved: number; budget: number }
+  /** Ball pit: you pulled a kid up from under the balls. yours: it's the one you came for. */
+  | { type: 'kidGrabbed'; kid: number; name: string; yours: boolean; x: number; y: number }
+  /** Ball pit: reached in and came up with nothing but balls. */
+  | { type: 'grabMissed'; x: number; y: number }
+  /** Ball pit: you crossed a waiting parent. npc: who; name: their kid's; anger: times so far; limit: complaint at this many. */
+  | { type: 'parentAngry'; npc: number; family: number; name: string; anger: number; limit: number; cause: 'grab' | 'bump' }
+  /** Ball pit: tried to leave without your kid. */
+  | { type: 'noKid'; name: string };

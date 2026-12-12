@@ -35,11 +35,11 @@ It's built with TypeScript and [three.js](https://threejs.org/).
 | W / ↑ | Forward |
 | A D / ← → | Sidestep (with a cart: steer) |
 | S / ↓ | Back (with a cart: brake, then reverse) |
-| Space | Grab or let go of a cart |
+| Space | Grab or let go of a cart (in the ball pit: grab a kid) |
 | M | Map |
 | N | Sound on/off |
 | R | Restart |
-| 1 2 3 | Pick a store |
+| 1 2 3 4 5 | Pick a store |
 
 Controls follow the camera when you're on foot. With a cart they follow the cart.
 
@@ -60,6 +60,11 @@ sound and switch stores. Add `?touch=1` to the URL to try the phone controls on 
    with nothing). The score is how much you saved. Everyone starts behind the starting line and
    the carts are first come, first served. Shoppers are faster, shove harder and clear the
    shelves, and nobody calls staff on you.
+5. **The Ball Pit**: shopping's done; now collect your kid. They're somewhere under the balls with
+   everyone else's, and all you can see is the surface moving. Wade in (slowly), grab one with
+   Space, and drag yours to the exit. Grab someone else's and their parent gets cross; cross the
+   same parent three times and they call the staff. Parents watch their own kid, so the one nobody
+   is watching is yours.
 
 The game starts in Opening Day. Each store's exit is signposted with the store it leads to, and
 after checkout you can head straight on to it (Enter, or tap), or go again (R / ↻).
@@ -140,7 +145,9 @@ Object types (displays, props, carts, shopper groups) and zone options are docum
 `src/level/schema.ts`. A shopper group with `"cart": true` picks up a spare cart from a bay it
 passes; `cartReserve` (default 1) is how many spares shoppers must leave in each department.
 A level with a `sale` block is a sale day: zones flagged `start` (the pen behind the starting
-line) and `finish` (past the finish line), no shopping list, a `budget`, and a `timeLimit`. If anything is wrong, the loader reports every problem it finds.
+line) and `finish` (past the finish line), no shopping list, a `budget`, and a `timeLimit`.
+A level with a `ballpit` block is the play place: zones flagged `balls` are the pit, and every
+shopper group with `"watch": true` is a waiting family with one kid in it. If anything is wrong, the loader reports every problem it finds.
 
 ## Credits
 

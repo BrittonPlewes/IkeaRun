@@ -5,6 +5,7 @@ import { FURNITURE, type ZoneColors } from '../palette';
 import type { BoxBatch } from './batch';
 import { buildWardrobe } from './disguises';
 import { seeded } from './displays';
+import { bench, climbNet, climbTower, kiosk, playTunnel, railing } from './play-props';
 
 const WOOD = 0xc8a27a;
 const DARK = 0x2b2d42;
@@ -20,7 +21,7 @@ const FACING_YAW: Record<Facing, number> = { s: 0, e: Math.PI / 2, n: Math.PI, w
  * Draws boxes in a prop's local frame: origin at the footprint centre on the
  * floor, front toward +z, width W along x, depth D along z.
  */
-class Painter {
+export class Painter {
   readonly W: number;
   readonly D: number;
   private readonly cos: number;
@@ -221,6 +222,24 @@ export function addProp(batch: BoxBatch, extras: THREE.Group, prop: PlacedProp, 
       });
       break;
     }
+    case 'climbtower':
+      climbTower(p, extras, prop.col + prop.row);
+      break;
+    case 'climbnet':
+      climbNet(p, prop.col + prop.row);
+      break;
+    case 'playtunnel':
+      playTunnel(p, extras, prop.col + prop.row);
+      break;
+    case 'railing':
+      railing(p);
+      break;
+    case 'bench':
+      bench(p);
+      break;
+    case 'kiosk':
+      kiosk(p, extras);
+      break;
     case 'rug': {
       p.box(0, 0, 0, W - 0.1, 0.02, D - 0.1, rand() < 0.5 ? WHITE : fabric2);
       p.box(0, 0.005, 0, W - 0.3, 0.02, D - 0.3, accent);

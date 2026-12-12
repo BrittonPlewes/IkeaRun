@@ -1,6 +1,7 @@
 import type { Sfx } from '../audio/sfx';
 import { CATALOG, formatPrice, isBulky, priceOf, totalPrice } from '../level/catalog';
 import type { LevelData } from '../level/schema';
+import { canGrabKid, hasKid } from '../sim/ballpit';
 import type { SimEvent } from '../sim/events';
 import { PENALTY_TUNING } from '../sim/penalties';
 import { deptIconUrl } from '../render/dept-icons';
@@ -44,6 +45,8 @@ export class Hud {
   private readonly locations = new Map<string, string>();
   private shownBasketSize = -1;
   private shownStrikes = -1;
+  /** Ball pit: what the panel last showed (who's cross, and whether you've got your kid). */
+  private shownPit = '';
   private alertTimer = 0;
   private toastTimer = 0;
   /** Pending timers for the intro/countdown/receipt sequences; cleared on reset. */
@@ -82,7 +85,7 @@ export class Hud {
     this.alert = el('div', 'hud-alert', '');
     this.danger = el('div', 'hud-danger', '');
     this.prompt = el('div', 'hud-prompt', '');
-    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1–4 store');
+    const help = el('div', 'hud-help', 'W / ↑ forward · A D / ← → sidestep · S / ↓ back · Space cart · M map · N sound · R restart · 1–5 store');
     root.append(this.danger, name, this.clock, this.patience, this.wallet, this.zone, this.alert, this.list, this.toast, this.prompt, this.intro, this.count, this.results, help);
     for (const o of level.objects) {
       if (o.type !== 'shelf' || !o.label) continue;
@@ -103,13 +106,14 @@ export class Hud {
     this.danger.classList.remove('on');
     this.shownBasketSize = -1;
     this.shownStrikes = -1;
+    this.shownPit = '';
     this.shownMoney = NaN;
     this.shownPrompt = '';
     this.prompt.classList.remove('show');
     this.flash = undefined;
     this.ticked = Infinity;
     this.warned = world.sale?.timeLimit ?? Infinity; // no "60 seconds left!" the moment a one-minute sale starts
-    this.patience.style.display = world.sale ? 'none' : '';
+    this.patience.style.display = world.sale || world.pit ? 'none' : '';
     this.update(world);
   }
 
@@ -119,6 +123,10 @@ export class Hud {
     this.intro.className = 'hud-intro';
     if (world.sale) {
       this.showSaleIntro(world, best);
+      return;
+    }
+    if (world.pit) {
+      this.showPitIntro(world, best);
       return;
     }
     const card = el('div', 'hud-intro-card', '');
@@ -142,6 +150,24 @@ export class Hud {
     card.append(
       items,
       ...rules.map((r) => el('div', 'rules', r)),
+      el('div', 'meta', `par ${formatTime(this.level.parTime ?? 0, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
+      el('div', 'hint', this.touch ? 'Tap anywhere to start' : 'Press Space or start moving'),
+    );
+    this.intro.append(card);
+    this.intro.style.display = '';
+  }
+
+  /** The ball pit: who you're after, and what happens if you pull up someone else's. */
+  private showPitIntro(world: World, best: number | undefined): void {
+    const pit = world.pit!;
+    const name = pit.kids[pit.mine].name;
+    const card = el('div', 'hud-intro-card pit', '');
+    card.append(
+      el('div', 'store', this.level.name),
+      el('div', 'title', `Time to go home, ${name}!`),
+      el('div', 'rules', `Shopping's done. ${name} is somewhere in the ball pit with ${pit.families.length} other kids. You can't see them, only the balls moving. Wade in, grab one (${this.touch ? 'Grab button' : 'Space'}), and drag ${name} out to the exit.`),
+      el('div', 'rules', `Grab the wrong kid and their parent gets cross. Cross the same parent ${pit.angerLimit} times and they call the staff.`),
+      el('div', 'rules', 'Parents keep their eyes on their own kid. Nobody is watching yours.'),
       el('div', 'meta', `par ${formatTime(this.level.parTime ?? 0, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
       el('div', 'hint', this.touch ? 'Tap anywhere to start' : 'Press Space or start moving'),
     );
@@ -204,6 +230,13 @@ export class Hud {
       this.shownBasketSize = world.basket.length;
       this.renderList(world);
     }
+    if (world.pit) {
+      const key = `${hasKid(world)}|${world.pit.families.map((f) => f.anger).join()}`;
+      if (key !== this.shownPit) {
+        this.shownPit = key;
+        this.renderPit(world);
+      }
+    }
     const money = moneyLeft(world);
     if (money !== this.shownMoney) {
       const spentMore = money < this.shownMoney;
@@ -219,7 +252,7 @@ export class Hud {
     const chased = world.phase === 'running' && world.staff.some((s) => s.state === 'chase');
     this.danger.classList.toggle('on', chased);
 
-    const prompt = world.phase === 'finished' ? '' : heldCart(world) ? 'Space: let go of the cart' : grabbableCart(world) >= 0 ? 'Space: grab the cart' : '';
+    const prompt = world.phase === 'finished' ? '' : canGrabKid(world) ? 'Space: grab a kid' : heldCart(world) ? 'Space: let go of the cart' : grabbableCart(world) >= 0 ? 'Space: grab the cart' : '';
     if (prompt !== this.shownPrompt) {
       this.shownPrompt = prompt;
       if (prompt) this.prompt.textContent = prompt;
@@ -343,7 +376,8 @@ export class Hud {
         pop(this.clock);
         break;
       case 'runFinished':
-        this.showResults(world, e.seconds, e.total, e.spent, record);
+        if (world.pit) this.showCollected(world, e.seconds, record);
+        else this.showResults(world, e.seconds, e.total, e.spent, record);
         break;
       case 'saleOver':
         if (e.madeIt) this.showSaleResults(world, e.items, e.spent, e.saved, record);
@@ -360,6 +394,19 @@ export class Hud {
       case 'complaint':
         this.showAlert(e.staff === 1 ? 'Someone complained! Staff are coming to show you out.' : 'Another complaint! More staff on the floor.', 'bad');
         break;
+      case 'kidGrabbed':
+        if (e.yours) this.showAlert(`It's ${e.name}! Now get them out of the exit.`, 'calm');
+        break;
+      case 'parentAngry':
+        if (e.anger < e.limit) {
+          const left = e.limit - e.anger;
+          this.showToast(`${e.cause === 'grab' ? `That's ${e.name}, not yours!` : `You barged into ${e.name}'s parent!`} ${left === 1 ? 'Once more and they call the staff.' : `They'll stand for ${left - 1} more.`}`, 'bad');
+        }
+        pop(this.list);
+        break;
+      case 'noKid':
+        this.showToast(`You can't go home without ${e.name}!`, 'bad');
+        break;
       case 'staffSpotted':
         this.showAlert('Spotted! Run!', 'bad');
         break;
@@ -367,12 +414,13 @@ export class Hud {
         if (!world.staff.some((s) => s.state === 'chase')) this.showAlert('You lost them… for now.', 'calm');
         break;
       case 'caught':
-        this.showCaught(e.seconds);
+        this.showCaught(e.seconds, world);
         break;
     }
   }
 
   private renderList(world: World): void {
+    if (world.pit) return; // see renderPit
     if (world.sale) {
       this.renderHaul(world);
       return;
@@ -402,6 +450,28 @@ export class Hud {
         const bounce = !flashed && id === flash && i === extras.lastIndexOf(id);
         this.list.append(this.itemRow(id, `extra${bounce ? ' flash' : ''}`, '+'));
       });
+    }
+  }
+
+  /** Ball pit: who you're looking for, and which parents you've crossed (and how badly). */
+  private renderPit(world: World): void {
+    const pit = world.pit!;
+    const mine = pit.kids[pit.mine].name;
+    const found = hasKid(world);
+    this.list.innerHTML = '';
+    this.list.append(el('div', 'hud-list-title', found ? 'Got them!' : 'Find your kid'));
+    const row = el('div', `hud-list-row ${found ? 'got' : ''}`, '');
+    row.append(el('span', 'check', found ? '✓' : ''), el('div', 'name', found ? `${mine}: to the exit!` : mine));
+    this.list.append(row);
+    const cross = pit.families.filter((f) => f.anger > 0).sort((a, b) => b.anger - a.anger);
+    if (!cross.length) return;
+    this.list.append(el('div', 'hud-list-title extra', 'Cross parents'));
+    for (const f of cross) {
+      const r = el('div', 'hud-list-row cross', '');
+      const pips = el('span', 'pips', '');
+      for (let i = 0; i < pit.angerLimit; i++) pips.append(el('span', `pip${i < f.anger ? ' used' : ''}`, ''));
+      r.append(el('div', 'name', `${pit.kids[f.kid].name}'s`), pips);
+      this.list.append(r);
     }
   }
 
@@ -515,10 +585,7 @@ export class Hud {
       } else if (record?.previous !== undefined) {
         card.append(el('div', 'best', `Your best: ${formatTime(record.previous)}`));
       }
-      if (this.next) {
-        card.append(el('div', 'next', `${this.touch ? 'Tap' : 'Press Enter'} to head on to ${this.next.name} →`));
-        this.nextReady = true;
-      }
+      this.offerNext(card);
       card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
     });
   }
@@ -587,6 +654,7 @@ export class Hud {
       } else if (record?.previous !== undefined) {
         card.append(el('div', 'best', `Your best: ${formatPrice(record.previous)} saved`));
       }
+      this.offerNext(card);
       card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
     });
   }
@@ -608,7 +676,55 @@ export class Hud {
     this.later(700, () => card.append(el('div', 'again', `${this.touch ? 'Tap ↻' : 'Press R'} to try again (watch the clock)`)));
   }
 
-  private showCaught(seconds: number): void {
+  /** Out of the ball pit with your kid: the time, the stars, and how many parents you upset. */
+  private showCollected(world: World, seconds: number, record?: RunRecord): void {
+    const pit = world.pit!;
+    const name = pit.kids[pit.mine].name;
+    const par = this.level.parTime ?? 0;
+    const diff = seconds - par;
+    const stars = starsFor(seconds, par);
+    const crossed = pit.families.reduce((n, f) => n + f.anger, 0);
+    this.results.innerHTML = '';
+    this.toast.classList.remove('show');
+    this.alert.classList.remove('show');
+    const card = el('div', 'hud-results-card', '');
+    card.append(
+      el('div', 'title', `You found ${name}!`),
+      el('div', 'time', formatTime(seconds)),
+      el('div', 'par', `par ${formatTime(par, false)} · ${diff <= 0 ? '−' : '+'}${formatTime(Math.abs(diff))}`),
+      el('div', 'par', crossed === 0 ? 'and nobody minded a bit' : `parents upset ${crossed} ${crossed === 1 ? 'time' : 'times'}`),
+    );
+    const starRow = el('div', 'stars', '');
+    card.append(starRow);
+    this.results.append(card);
+    this.results.style.display = '';
+    this.sfx?.chaching();
+    for (let i = 0; i < 3; i++) {
+      this.later(500 + i * 260, () => {
+        starRow.append(el('span', i < stars ? 'star lit' : 'star', '★'));
+        if (i < stars) this.sfx?.star(i);
+      });
+    }
+    this.later(1500, () => {
+      if (record?.isNew) {
+        card.append(el('div', 'best new', record.previous === undefined ? 'First visit: new best!' : `New best! (was ${formatTime(record.previous)})`));
+        this.sfx?.fanfare();
+      } else if (record?.previous !== undefined) {
+        card.append(el('div', 'best', `Your best: ${formatTime(record.previous)}`));
+      }
+      this.offerNext(card);
+      card.append(el('div', 'again', this.touch ? 'Tap ↻ to go again' : 'Press R to go again'));
+    });
+  }
+
+  /** The way on to the next store, if there is one. */
+  private offerNext(card: HTMLElement): void {
+    if (!this.next) return;
+    card.append(el('div', 'next', `${this.touch ? 'Tap' : 'Press Enter'} to head on to ${this.next.name} →`));
+    this.nextReady = true;
+  }
+
+  private showCaught(seconds: number, world: World): void {
     this.results.innerHTML = '';
     this.toast.classList.remove('show');
     this.alert.classList.remove('show');
@@ -617,7 +733,7 @@ export class Hud {
     card.append(
       el('div', 'stamp', 'Escorted out'),
       el('div', 'title', 'Thank you for visiting!'),
-      el('div', 'par', `Staff walked you to the exit after ${formatTime(seconds)}. Your shopping stays here.`),
+      el('div', 'par', `Staff walked you to the exit after ${formatTime(seconds)}. ${world.pit ? `${world.pit.kids[world.pit.mine].name} gets to play a bit longer.` : 'Your shopping stays here.'}`),
     );
     this.results.append(card);
     this.results.style.display = '';

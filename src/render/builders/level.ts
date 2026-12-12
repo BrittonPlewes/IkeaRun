@@ -31,7 +31,7 @@ export function buildLevel(level: ParsedLevel, nextStore?: string): THREE.Group 
   for (let i = 0; i < grid.width * grid.height; i++) {
     const t = grid.tiles[i];
     if (t === Tile.Wall && !entrances.has(i)) cells.wall.push(i);
-    else cells.floor.push(i);
+    else if (!data.zoneDefs[grid.zoneIds[grid.zones[i]]].balls) cells.floor.push(i); // (the ball pit has its own, sunken)
     if (t === Tile.Shelf) cells.shelf.push(i);
     if (t === Tile.Exit) cells.exit.push(i);
     if (grid.flow[i] !== Dir.None) cells.arrow.push(i);

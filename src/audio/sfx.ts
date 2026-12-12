@@ -68,6 +68,11 @@ export class Sfx {
     this.noise(0.05, 0.18, alt ? 700 : 900, 'bandpass', 1.2);
   }
 
+  /** Plastic balls rolling over each other: a hollow patter. */
+  balls(amount: number): void {
+    for (let i = 0; i < 4; i++) this.noise(0.04, 0.16 * amount, 900 + Math.random() * 900, 'bandpass', 5, undefined, i * 0.035 + Math.random() * 0.02);
+  }
+
   /** Something on the list: a bright two-note "got it". */
   pickup(): void {
     this.tone(784, 0.09, 'triangle', 0.35);

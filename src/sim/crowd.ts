@@ -18,6 +18,8 @@ export interface NpcGroupDef {
   kinds?: NpcKind[];
   /** One of them pushes a cart: they pick up a spare from a cart bay they pass. */
   cart?: boolean;
+  /** Waiting by the ball pit: they stay where they are and watch. Each such group has a kid in there. */
+  watch?: boolean;
 }
 
 export { blocksShopper };
@@ -37,13 +39,13 @@ export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
   defs.forEach((def, g) => {
     const group: NpcGroup = {
       members: [], state: 'walk', target: null, timer: range(world.rng, NPC_TUNING.walkTime), swarm: 0, reentry: 0, scripted: def.speed !== undefined,
-      wantsCart: def.cart === true, cart: -1, fetch: -1, fetchTime: 0, cartCooldown: 0, stuck: 0, grabs: 0,
+      wantsCart: def.cart === true, cart: -1, fetch: -1, fetchTime: 0, cartCooldown: 0, stuck: 0, grabs: 0, watch: def.watch === true,
     };
     // Sale day: everyone's in a hurry and leaning in.
     const rush = world.sale ? SALE_TUNING : undefined;
     world.groups.push(group);
     for (let k = 0; k < def.count; k++) {
-      const kind = def.kinds?.[k] ?? pickKind(world.rng, k);
+      const kind = def.kinds?.[k] ?? (def.watch ? 'adult' : pickKind(world.rng, k));
       const kt = KIND_TUNING[kind];
       const radius = range(world.rng, kt.radius);
       const npc: Npc = {
@@ -65,6 +67,7 @@ export function spawnCrowd(world: World, defs: readonly NpcGroupDef[]): void {
         strayDir: null,
         look: Math.floor(nextFloat(world.rng) * 1e6),
         grabWait: 0,
+        home: vec(),
       };
       group.members.push(world.npcs.length);
       world.npcs.push(npc);
@@ -90,8 +93,8 @@ function placeGroup(world: World, group: NpcGroup, cx: number, cy: number): void
     npc.pos.y = y;
     npc.vel.x = npc.vel.y = 0;
     resolveCircleVsGrid(world.grid, npc.pos, npc.vel, npc.radius, blocksShopper);
-    npc.prevPos.x = npc.pos.x;
-    npc.prevPos.y = npc.pos.y;
+    npc.prevPos.x = npc.home.x = npc.pos.x;
+    npc.prevPos.y = npc.home.y = npc.pos.y;
     npc.stumble = 0;
     npc.stray = 0;
     npc.wander = 0;
@@ -153,6 +156,17 @@ export function steerCrowd(world: World, dt: number): void {
       accel = t.swarmAccel;
       space = t.swarmPersonalSpace;
       npc.stray = 0;
+    } else if (group.watch) {
+      // Keeping an eye on the pit: shuffle back to their spot if they've been shoved off it.
+      const hx = npc.home.x - npc.pos.x;
+      const hy = npc.home.y - npc.pos.y;
+      const hd = Math.hypot(hx, hy);
+      if (hd > 0.15) {
+        const speed = Math.min(npc.speed, hd * 2);
+        dx = (hx / hd) * speed;
+        dy = (hy / hd) * speed;
+      }
+      space = 0;
     } else {
       if (!fixedSpeed) jitterShopper(world, npc, dt, (group.state === 'walk' || world.sale !== undefined) && !waiting);
       // Whoever has the cart (or is off to get one) sticks to it.
@@ -273,8 +287,18 @@ export function steerCrowd(world: World, dt: number): void {
     npc.vel.x += ax;
     npc.vel.y += ay;
     if (cart) npc.facing = cart.heading;
+    else if (group.watch && Math.hypot(npc.vel.x, npc.vel.y) <= 0.5) npc.facing = watchFacing(world, npc);
     else if (Math.hypot(npc.vel.x, npc.vel.y) > 0.2) npc.facing = Math.atan2(npc.vel.y, npc.vel.x);
   }
+}
+
+/** Waiting parents look out over the pit; once you've crossed them, they glare at you. */
+function watchFacing(world: World, npc: Npc): number {
+  const pit = world.pit;
+  if (!pit) return npc.facing;
+  const f = pit.families.find((x) => x.group === npc.group);
+  const at = f ? (f.anger > 0 ? world.player.pos : pit.kids[f.kid].pos) : undefined;
+  return at ? Math.atan2(at.y - npc.pos.y, at.x - npc.pos.x) : npc.facing;
 }
 
 function updateGroups(world: World, dt: number): void {
@@ -313,6 +337,7 @@ function updateGroups(world: World, dt: number): void {
       g.swarm = Math.max(0, g.swarm - dt);
       if (Math.hypot(player.x - c.x, player.y - c.y) > t.swarmGiveUpDistance) g.swarm = 0;
     }
+    if (g.watch) return;
     if (world.sale) {
       saleGroup(world, g, gi, c, dt);
       return;

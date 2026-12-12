@@ -24,10 +24,12 @@ export interface ZoneDef {
   start?: boolean;
   /** Sale day: past the finish line. Be in here when the clock runs out. */
   finish?: boolean;
+  /** Filled with balls, waist deep: slow going, and kids swim about underneath. */
+  balls?: boolean;
 }
 
-export type DeptIcon = 'living' | 'bedroom' | 'kitchen' | 'warehouse' | 'sale';
-export const DEPT_ICONS: readonly DeptIcon[] = ['living', 'bedroom', 'kitchen', 'warehouse', 'sale'];
+export type DeptIcon = 'living' | 'bedroom' | 'kitchen' | 'warehouse' | 'sale' | 'play' | 'cafe';
+export const DEPT_ICONS: readonly DeptIcon[] = ['living', 'bedroom', 'kitchen', 'warehouse', 'sale', 'play', 'cafe'];
 
 /**
  * Sale day (Black Friday): no shopping list, a clock counting down, everything
@@ -43,6 +45,16 @@ export interface SaleDef {
   stars?: [number, number, number];
 }
 
+/**
+ * The ball pit: no shopping list. Your kid is under the balls (zones flagged
+ * `balls`) with one kid for every npcGroup flagged `watch`. Find yours and get
+ * them to the exit.
+ */
+export interface BallpitDef {
+  /** A parent you've crossed this many times calls the staff. Default 3. */
+  angerLimit?: number;
+}
+
 export type LevelObject =
   /**
    * A stocked display on a shelving tile "=". display: pedestal | shelf | bin | floor;
@@ -53,8 +65,11 @@ export type LevelObject =
   | { type: 'shelf'; x: number; y: number; stock: string[]; display?: string; label?: string }
   /** A parked shopping cart on open floor. facing: the way its front points (default e). */
   | { type: 'cart'; x: number; y: number; facing?: string }
-  /** Shoppers. cart: one of them picks up a spare cart from a bay they pass, and pushes it. */
-  | { type: 'npcGroup'; x: number; y: number; count: number; speed?: number; kinds?: ('child' | 'adult' | 'elder')[]; cart?: boolean }
+  /**
+   * Shoppers. cart: one of them picks up a spare cart from a bay they pass, and pushes it.
+   * watch: parents who stay put by the ball pit, with one kid (per group) in it.
+   */
+  | { type: 'npcGroup'; x: number; y: number; count: number; speed?: number; kinds?: ('child' | 'adult' | 'elder')[]; cart?: boolean; watch?: boolean }
   /** One product standing loose on the floor; tucks itself against an adjacent wall or shelf. */
   | { type: 'floorItem'; x: number; y: number; item: string }
   /**
@@ -85,6 +100,8 @@ export interface LevelData {
   cartReserve?: number;
   /** Makes this a sale day. shoppingList must then be empty and budget set. */
   sale?: SaleDef;
+  /** Makes this the ball pit. shoppingList must then be empty. */
+  ballpit?: BallpitDef;
 }
 
 /**

@@ -47,6 +47,11 @@ collect listed items, exit fast, avoid breaking/buying extras.
   (`start` zone) and is frozen until go; carts are past it with no reserve. Be in a `finish` zone when
   time runs out or you get nothing; score = dollars saved. Shoppers are faster/heavier, grab stock off
   displays, then head for the finish. No staff. Returns need a short hold against the display.
+- Ball pit (store 5; level `ballpit` block, sim/ballpit.ts): no list. Your kid plus one per waiting family
+  (npcGroup `watch`) swim unseen under the balls (`balls` zones); only the surface shows them. Wading is
+  0.3x speed (staff too), kids aren't slowed. Space grabs the nearest; yours trails you to the exit.
+  Crossing the same parent 3 times (wrong kid, or barging into them) calls staff. Parents look at their own
+  kid, which is the only hint. Who's where is random every run. The kiosk is set dressing for now (planned use).
 - Win condition: finish under par time. Only hard fail: getting caught by staff after a complaint.
 - Money: every catalog item has a price. Each level has a budget (default: twice the list total,
   rounded up). Extras cost money, not time; you can't pick up what you can't afford, so you put an

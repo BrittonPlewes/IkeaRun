@@ -14,7 +14,7 @@ export const TOUCH_TUNING = {
 } as const;
 
 export type TouchAction = 'start' | 'grab' | 'restart' | 'sound';
-export type CartButton = 'hidden' | 'grab' | 'release';
+export type CartButton = 'hidden' | 'grab' | 'release' | 'kid';
 
 /** A phone or tablet: the main pointer is a finger. `?touch=1` / `?touch=0` in the URL forces it either way. */
 export function isTouchDevice(): boolean {
@@ -101,7 +101,7 @@ export class TouchControls {
     if (state === this.cartState) return;
     this.cartState = state;
     this.cart.classList.toggle('show', state !== 'hidden');
-    if (state !== 'hidden') this.cart.textContent = state === 'grab' ? 'Grab cart' : 'Let go';
+    if (state !== 'hidden') this.cart.textContent = state === 'kid' ? 'Grab!' : state === 'grab' ? 'Grab cart' : 'Let go';
   }
 
   setMuted(muted: boolean): void {

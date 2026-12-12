@@ -461,3 +461,12 @@ body.is-touch .hud-help, body.is-touch .hud-prompt { display: none; }
 .hud-intro-card.sale .title { color: #d62246; text-transform: uppercase; }
 .hud-results-card.sale { border: 6px solid #111; }
 .hud-results-card.sale .time { color: #d62246; }
+
+/* Ball pit. */
+.hud-list-row.cross { justify-content: space-between; color: #d62246; }
+.hud-list-row .pips { display: flex; gap: 4px; }
+.hud-list-row .pip { width: 11px; height: 11px; border-radius: 50%; background: rgba(43, 45, 66, 0.15); }
+.hud-list-row .pip.used { background: #d62246; }
+.hud-intro-card.pit { max-width: 460px; }
+.hud-intro-card.pit .rules { color: #2b2d42; }
+@media (max-width: 640px) { .hud-alert { white-space: normal; text-align: center; } }

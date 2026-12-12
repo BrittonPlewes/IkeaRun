@@ -57,6 +57,26 @@ const DRAW: Record<DeptIcon, (ctx: Ctx, under?: string) => void> = {
     for (const [x, y] of [[-0.5, 0.02], [0.5, 0.02], [0, -0.86]] as const) rect(ctx, x - 0.07, y, 0.14, 0.3, 0.02);
     ctx.restore();
   },
+  play(ctx) {
+    // Three balls in a heap.
+    for (const [x, y] of [[-0.45, 0.35], [0.45, 0.35], [0, -0.42]] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, 0.42, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  cafe(ctx) {
+    // A bowl of meatballs.
+    for (const [x, y] of [[-0.45, -0.2], [0, -0.28], [0.45, -0.2], [-0.22, -0.55], [0.22, -0.55]] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, 0.24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0.05, 0.9, 0, Math.PI);
+    ctx.closePath();
+    ctx.fill();
+  },
   sale(ctx, under) {
     // A price tag, tipped over, with its string hole and a % sign.
     ctx.save();

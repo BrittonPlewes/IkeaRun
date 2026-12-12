@@ -52,8 +52,8 @@ export interface CarpetPlan {
   seed: number;
 }
 
-/** Kitchens get no carpet. */
-const NO_CARPET: ReadonlySet<PropKind> = new Set(['counter', 'fridge', 'island']);
+/** Kitchens and the play place get no carpet. */
+const NO_CARPET: ReadonlySet<PropKind> = new Set(['counter', 'fridge', 'island', 'climbtower', 'climbnet', 'playtunnel', 'railing', 'bench', 'kiosk']);
 
 /**
  * One carpet per room set (props that touch each other), spread a little

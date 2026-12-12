@@ -1,3 +1,4 @@
+import { ANGER_LIMIT, KID_NAMES, ballTiles, type PitRules } from '../sim/ballpit';
 import { computeAisleField } from '../sim/aisle';
 import { isNpcKind, type NpcGroupDef } from '../sim/crowd';
 import { CART_TUNING, type CartDef } from '../sim/cart';
@@ -56,6 +57,8 @@ export interface ParsedLevel {
   cartReserve: number;
   /** Sale day rules (with every stocked item's discount filled in), if it is one. */
   sale?: SaleRules;
+  /** The ball pit, if there is one. */
+  ballpit?: PitRules;
 }
 
 export class LevelError extends Error {
@@ -105,7 +108,7 @@ export function parseLevel(raw: unknown): ParsedLevel {
     }
     if (def.shelving !== undefined && def.shelving !== 'shelf' && def.shelving !== 'rack') problems.push(`zone "${key}" has unknown shelving "${def.shelving}" (shelf, rack)`);
     if (def.icon !== undefined && !DEPT_ICONS.includes(def.icon)) problems.push(`zone "${key}" has unknown icon "${def.icon}" (${DEPT_ICONS.join(', ')})`);
-    for (const flag of ['start', 'finish'] as const) if (def[flag] !== undefined && typeof def[flag] !== 'boolean') problems.push(`zone "${key}" ${flag} must be true or false`);
+    for (const flag of ['start', 'finish', 'balls'] as const) if (def[flag] !== undefined && typeof def[flag] !== 'boolean') problems.push(`zone "${key}" ${flag} must be true or false`);
     if (def.start && def.finish) problems.push(`zone "${key}" can't be both the start and the finish`);
     if (def.disguise !== undefined && !DISGUISE_LOOKS.includes(def.disguise)) problems.push(`zone "${key}" has unknown disguise "${def.disguise}" (${DISGUISE_LOOKS.join(', ')})`);
   }
@@ -177,14 +180,16 @@ export function parseLevel(raw: unknown): ParsedLevel {
   // Shoppers head for the exit; on sale day, for the finish line.
   const exitDistance = computeExitDistance(grid, finishTiles);
   const npcGroups = parseNpcGroups(data, grid, exitDistance, problems);
+  const ballpit = data.ballpit ? parseBallpit(data, grid, spawns[0], npcGroups, problems) : undefined;
+  if (!ballpit && npcGroups.some((g) => g.watch)) problems.push('npcGroup "watch" is for levels with a "ballpit"');
   const props = parseProps(data, grid, shelves, problems);
   const disguises = parseDisguises(data, grid, problems);
   if (problems.length) throw new LevelError(id, problems);
 
   grid.aisle.set(computeAisleField(grid)); // before the exit flow, which uses it
-  const budget = data.budget ?? suggestedBudget(data.shoppingList);
+  const budget = data.budget ?? (data.ballpit ? Infinity : suggestedBudget(data.shoppingList));
   const cartReserve = data.cartReserve ?? 1;
-  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, sale, exitFlow: computeExitFlow(grid, exitDistance), entrances };
+  return { data, grid, playerSpawn: spawns[0], shelves, npcGroups, floorItems, carts, props, disguises, budget, cartReserve, sale, ballpit, exitFlow: computeExitFlow(grid, exitDistance), entrances };
 }
 
 /** Open tiles in zones flagged `flag`. */
@@ -260,6 +265,28 @@ function parseSale(
   return { timeLimit: def.timeLimit, discounts, stars: [stars[0], stars[1], stars[2]], finishZones };
 }
 
+/** The ball pit: balls you can wade into, parents waiting on dry land, and no shopping. */
+function parseBallpit(data: LevelData, grid: Grid, spawn: Vec2, npcGroups: NpcGroupDef[], problems: string[]): PitRules {
+  const limit = data.ballpit!.angerLimit ?? ANGER_LIMIT;
+  if (!(Number.isInteger(limit) && limit >= 1)) problems.push('ballpit angerLimit must be a whole number, 1 or more');
+  if (data.sale) problems.push('a store can\'t have both a "sale" and a "ballpit"');
+  if (data.shoppingList.length > 0) problems.push('the ball pit has no shopping list: "shoppingList" must be empty');
+  if (data.objects.some((o) => o.type === 'cart')) problems.push('the ball pit has no carts');
+
+  const balls = ballTiles(grid, (z) => data.zoneDefs[z]?.balls === true);
+  const families = npcGroups.filter((g) => g.watch);
+  if (families.length === 0) problems.push('the ball pit needs at least one npcGroup with "watch": true (waiting parents, one kid each)');
+  if (families.length >= KID_NAMES.length) problems.push(`the ball pit has at most ${KID_NAMES.length - 1} waiting families`);
+  for (const g of npcGroups) if (balls[g.y * grid.width + g.x]) problems.push(`npcGroup at (${g.x}, ${g.y}) must wait outside the balls`);
+  if (balls[Math.floor(spawn.y) * grid.width + Math.floor(spawn.x)]) problems.push('the player spawn "P" must be outside the balls');
+  const room = balls.reduce((n, b) => n + b, 0);
+  if (room < (families.length + 1) * 4) problems.push(`the ball pit is too small for ${families.length + 1} kids: needs a zone with "balls": true of at least ${(families.length + 1) * 4} open tiles`);
+  const reachable = floodFrom(grid, Math.floor(spawn.x), Math.floor(spawn.y), true);
+  const cut = balls.findIndex((b, i) => b === 1 && !reachable[i]);
+  if (cut >= 0) problems.push(`balls at (${cut % grid.width}, ${Math.floor(cut / grid.width)}) can't be reached from the player spawn`);
+  return { balls, angerLimit: limit };
+}
+
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {
   const groups: NpcGroupDef[] = [];
   data.objects.forEach((o, i) => {
@@ -276,7 +303,9 @@ function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array,
     }
     if (o.cart !== undefined && typeof o.cart !== 'boolean') problems.push(`${where} cart must be true or false`);
     if (o.cart && o.kinds?.every((k) => k === 'child')) problems.push(`${where} needs a grown-up to push the cart`);
-    groups.push({ x: o.x, y: o.y, count: o.count, speed: o.speed, kinds: o.kinds, cart: o.cart });
+    if (o.watch !== undefined && typeof o.watch !== 'boolean') problems.push(`${where} watch must be true or false`);
+    if (o.watch && o.kinds?.includes('child')) problems.push(`${where} is waiting for a kid, so it can't include one`);
+    groups.push({ x: o.x, y: o.y, count: o.count, speed: o.speed, kinds: o.kinds, cart: o.cart, watch: o.watch });
   });
   return groups;
 }

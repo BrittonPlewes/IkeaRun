@@ -10,6 +10,7 @@ import { buildCart, fillCart, type CartMesh } from './builders/cart';
 import { buildDisguise, poseDisguise, type DisguiseParts } from './builders/disguises';
 import { buildItem } from './builders/items';
 import { BUBBLE_TUNING, FLOAT_TUNING, makeFloatLabel, makeSpeechBubble, updateFloatLabel, updateSpeechBubble, type FloatLabel, type FloatTone } from './builders/float-text';
+import { BallpitView } from './builders/ballpit';
 import { PriceTag } from './builders/price-tags';
 import { BIG_SIGN_LIFT, POSTER_TOP, Poster } from './builders/posters';
 import { buildNpc } from './builders/npc';
@@ -45,6 +46,8 @@ const SHARD_LIFE = 1.4;
 /** How far ahead (tiles) the camera leads: per tile/s on foot; with a cart, a base plus per tile/s. */
 /** What shoppers say when you knock into them (or their kid). */
 const STRIKE_LINES = ['Ow!', 'Watch it!', 'Rude!', 'Hey, I was looking at that!', 'Excuse me?!', 'Unbelievable.'];
+const PARENT_LINES = ["That's MY kid! Again!", "Hey! That's my %!", 'Put % down!'];
+const BARGE_LINES = ['Mind where you\'re going!', 'Do you mind?!'];
 const SWARM_LINES = ['Hey! Watch the kids!', 'Excuse YOU!', 'Are you okay, sweetie?', 'Some people!'];
 
 const LEAD = { footPerSpeed: 0.4, cartBase: 1.5, cartPerSpeed: 0.45 } as const;
@@ -94,6 +97,8 @@ export class GameView {
   private staffGroup = new THREE.Group();
   private staffMeshes: (StaffMesh & { yaw: number; age: number })[] = [];
   private readonly disguises: { col: number; row: number; secret: boolean; parts: DisguiseParts; open: number; rattle: number }[] = [];
+  private readonly ballpit: BallpitView | undefined;
+  private playerDepth = 0;
   private readonly sun: THREE.DirectionalLight;
   private readonly player: THREE.Group;
   private playerYaw = 0;
@@ -142,6 +147,10 @@ export class GameView {
       this.scene.add(group);
       this.disguises.push({ col: d.col, row: d.row, secret: tileAt(level.grid, d.col, d.row) === Tile.Secret, parts, open: 0, rattle: 0 });
     }
+    if (level.ballpit) {
+      this.ballpit = new BallpitView(level, coarse);
+      this.scene.add(this.ballpit.root);
+    }
     this.player = buildPlayer();
     this.scene.add(this.player);
     this.scene.add(this.itemsGroup, this.flightGroup, this.shardGroup, this.floatGroup, this.bubbleGroup);
@@ -189,10 +198,12 @@ export class GameView {
     this.scene.remove(this.npcGroup);
     this.npcGroup = new THREE.Group();
     this.npcMeshes = world.npcs.map((n) => {
-      const m = buildNpc(n.look, n.radius, n.kind);
+      const m = buildNpc(n.look, n.radius, n.kind, undefined, world.groups[n.group].watch);
       this.npcGroup.add(m);
       return m;
     });
+    this.ballpit?.reset(world);
+    this.playerDepth = 0;
     this.npcYaw = world.npcs.map((n) => -n.facing);
     this.npcHeights = [];
     this.scene.add(this.npcGroup);
@@ -258,7 +269,8 @@ export class GameView {
     const p = world.player;
     const x = p.prevPos.x + (p.pos.x - p.prevPos.x) * alpha;
     const z = p.prevPos.y + (p.pos.y - p.prevPos.y) * alpha;
-    this.player.position.set(x, 0, z);
+    this.playerDepth += (BallpitView.depthAt(world, x, z) - this.playerDepth) * (1 - Math.exp(-dt * 9));
+    this.player.position.set(x, -this.playerDepth, z);
 
     // Sim facing is atan2(y, x) in the ground plane; three's yaw is about +Y, which flips the sign.
     const targetYaw = -p.facing;
@@ -282,6 +294,7 @@ export class GameView {
       lean.rotation.x = n.stumble > 0 ? Math.sin(n.stumble * 25) * 0.15 : 0;
     });
 
+    this.ballpit?.update(world, alpha, dt, now / 1000);
     this.renderBubbles(world, dt);
     this.renderCarts(world, alpha, dt);
     this.renderShards(dt);
@@ -380,6 +393,18 @@ export class GameView {
       }
       case 'strike':
         this.say(e.npc, STRIKE_LINES[e.strikes % STRIKE_LINES.length]);
+        break;
+      case 'parentAngry':
+        this.say(e.npc, e.cause === 'bump' ? BARGE_LINES[e.anger % BARGE_LINES.length] : e.anger >= e.limit ? "That's it! STAFF!" : PARENT_LINES[e.anger % PARENT_LINES.length].replace('%', e.name));
+        this.shake = Math.max(this.shake, 0.3);
+        break;
+      case 'kidGrabbed':
+        this.floatLabel(e.yours ? '♥' : '✗', e.yours ? `${e.name}!` : `Not yours: ${e.name}`, e.yours ? 'good' : 'bad');
+        this.kickSquash(3);
+        break;
+      case 'grabMissed':
+        this.floatLabel('○', 'Just balls', 'neutral');
+        this.kickSquash(-2);
         break;
       case 'swarm': {
         // The grown-up speaks up for the kid.
@@ -484,6 +509,7 @@ export class GameView {
       const m = this.staffMeshes[i];
       m.age += dt;
       m.root.position.set(s.prevPos.x + (s.pos.x - s.prevPos.x) * alpha, 0, s.prevPos.y + (s.pos.y - s.prevPos.y) * alpha);
+      m.root.position.y = -BallpitView.depthAt(world, s.pos.x, s.pos.y);
       m.yaw += shortestAngle(m.yaw, -s.facing) * turn;
       m.root.rotation.y = m.yaw;
       // Arrival: spring up out of the floor.

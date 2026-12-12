@@ -65,6 +65,8 @@ export interface Npc extends Body {
   look: number;
   /** Sale day: seconds before they grab something else. */
   grabWait: number;
+  /** Waiting by the ball pit: the spot they keep to. */
+  home: Vec2;
 }
 
 export type NpcKind = 'child' | 'adult' | 'elder';
@@ -97,6 +99,8 @@ export interface NpcGroup {
   stuck: number;
   /** Sale day: how many things they've grabbed between them. */
   grabs: number;
+  /** Stays put and watches the ball pit (and has a kid in it). */
+  watch: boolean;
 }
 
 /** Per-age behaviour. Children: small, fast, erratic, easily distracted. Elders: slow and steady. */

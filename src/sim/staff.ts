@@ -1,3 +1,4 @@
+import { PIT_TUNING, crossParent, familyOf, inBalls } from './ballpit';
 import type { Body } from './entities';
 import { canSee } from './explore';
 import { Tile, isSolid, tileAt, type Grid } from './grid';
@@ -102,6 +103,12 @@ export function recordBump(world: World, npc: number): void {
   if (world.tick - c.lastTick < ticks(t.strikeGap)) return;
   c.lastByNpc.set(npc, world.tick);
   c.lastTick = world.tick;
+  if (world.pit) {
+    // By the ball pit, it's between you and that parent.
+    const family = familyOf(world.pit, world.npcs[npc].group);
+    if (family >= 0) crossParent(world, family, 'bump');
+    return;
+  }
   c.strikes++;
   world.events.push({ type: 'strike', npc, strikes: c.strikes, limit: t.strikesForComplaint });
 
@@ -113,6 +120,17 @@ export function recordBump(world: World, npc: number): void {
   }
   // Every complaint after the first is radioed through: staff know where you are.
   if (over >= 0) for (const s of world.staff) heardAt(s, world.player.pos);
+}
+
+/** Somebody's complained: another staff member's on the way (if there are any left), and the rest hear where you are. */
+export function callStaff(world: World): void {
+  const c = world.complaints;
+  if (c.called < STAFF_TUNING.maxStaff) {
+    c.called++;
+    c.pending.push(STAFF_TUNING.arriveDelay);
+    world.events.push({ type: 'complaint', staff: c.called });
+  }
+  for (const s of world.staff) heardAt(s, world.player.pos);
 }
 
 function heardAt(s: Staff, p: Vec2): void {
@@ -182,6 +200,8 @@ export function steerStaff(world: World, dt: number): void {
       s.jostled -= dt;
       speed *= t.crowdSlow;
     }
+
+    if (world.pit && inBalls(world.grid, world.pit, s.pos.x, s.pos.y)) speed *= PIT_TUNING.staffWade;
 
     const dir = pathDirection(world.grid, s, target, dt);
     const tx = dir.x * speed;
@@ -339,6 +359,20 @@ function spawnStaff(world: World): void {
   let exitDist = exitDistanceCache.get(g);
   if (!exitDist) exitDistanceCache.set(g, (exitDist = computeExitDistance(g)));
   const here = exitDist[tileIndex(g, p)];
+
+  if (world.pit) {
+    // They come in by the door, not up through the balls.
+    let door = -1;
+    for (let i = 0; i < fromPlayer.length; i++) {
+      if (g.tiles[i] !== Tile.Floor || world.pit.balls[i] || !(fromPlayer[i] >= 5) || !Number.isFinite(fromPlayer[i])) continue;
+      if (world.staff.some((s) => Math.hypot(s.pos.x - (i % g.width) - 0.5, s.pos.y - Math.floor(i / g.width) - 0.5) < 1)) continue;
+      if (door < 0 || exitDist[i] < exitDist[door]) door = i;
+    }
+    if (door >= 0) {
+      addStaff(world, (door % g.width) + 0.5, Math.floor(door / g.width) + 0.5);
+      return;
+    }
+  }
 
   const tiers: number[][] = [[], [], [], []]; // hidden+ahead, hidden, ahead, any
   for (let i = 0; i < fromPlayer.length; i++) {
