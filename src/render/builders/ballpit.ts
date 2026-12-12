@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { ParsedLevel } from '../../level/loader';
-import { inBalls, type Pit } from '../../sim/ballpit';
+import { TREATS, inBalls, type Pit, type Treat } from '../../sim/ballpit';
 import { Tile } from '../../sim/grid';
 import type { World } from '../../sim/world';
 import { shortestAngle } from '../camera';
 import { COLORS } from '../palette';
 import { seeded } from './displays';
 import { buildNpc } from './npc';
+import { buildTreat } from './play-props';
 
 /**
  * The ball pit: a sunken floor brimming with balls. Kids under the surface are
@@ -70,6 +71,13 @@ export class BallpitView {
   private kids: { mesh: THREE.Group; yaw: number; y: number }[] = [];
   private kidGroup = new THREE.Group();
   private moods = new Map<number, { sprite: THREE.Sprite; anger: number }>();
+  /** What you're holding, and rings spreading over the balls as far as it can be smelled. */
+  private readonly treats: Record<Treat, THREE.Group> = { meatballs: buildTreat('meatballs'), bun: buildTreat('bun') };
+  private readonly rings = [0, 1, 2].map(() => {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.965, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, depthWrite: false, depthTest: false }));
+    ring.renderOrder = 5;
+    return ring;
+  });
   private readonly width: number;
   private readonly height: number;
 
@@ -117,7 +125,7 @@ export class BallpitView {
     const floor = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshLambertMaterial({ color: 0x2f5d8a }), tiles.length);
     const m = new THREE.Matrix4();
     tiles.forEach((t, k) => floor.setMatrixAt(k, m.makeTranslation((t % grid.width) + 0.5, L.surface - radius - 0.06, Math.floor(t / grid.width) + 0.5)));
-    this.root.add(floor, this.kidGroup);
+    this.root.add(floor, this.kidGroup, ...Object.values(this.treats), ...this.rings);
   }
 
   reset(world: World): void {
@@ -158,6 +166,25 @@ export class BallpitView {
     this.showMoods(world, pit, time);
   }
 
+  /** Held out in front of you, its smell spreading over the pit. */
+  showTreat(world: World, player: THREE.Object3D, time: number): void {
+    const treat = world.pit?.treat ?? null;
+    const yaw = player.rotation.y;
+    for (const [kind, g] of Object.entries(this.treats)) {
+      g.visible = kind === treat;
+      g.position.set(player.position.x + Math.cos(yaw) * 0.42, player.position.y + 0.95 + Math.sin(time * 5) * 0.03, player.position.z - Math.sin(yaw) * 0.42);
+      g.rotation.y = yaw;
+    }
+    this.rings.forEach((ring, i) => {
+      ring.visible = treat !== null;
+      if (!treat) return;
+      const k = (time / 2.4 + i / this.rings.length) % 1;
+      ring.position.set(player.position.x, 0.12, player.position.z);
+      ring.scale.setScalar(0.5 + (TREATS[treat].smell - 0.5) * k);
+      ring.material.opacity = 0.5 * (1 - k * 0.75) * Math.min(1, k * 6);
+    });
+  }
+
   /** Only kids you've pulled up are ever visible. */
   private poseKids(world: World, pit: Pit, alpha: number, dt: number, time: number): void {
     pit.kids.forEach((k, i) => {
@@ -185,7 +212,9 @@ export class BallpitView {
     const sources: Source[] = [];
     pit.kids.forEach((k) => {
       const speed = Math.hypot(k.vel.x, k.vel.y);
-      if (k.state === 'swim') sources.push({ x: k.pos.x, z: k.pos.y, lift: L.kidLift * Math.min(1.25, speed / 1.8), radius: L.kidRadius, part: 0 });
+      // A kid at your food makes a commotion even while treading water.
+      const stir = Math.max(Math.min(1.25, speed / 1.8), k.nibble > 0 ? 1.1 : 0);
+      if (k.state === 'swim') sources.push({ x: k.pos.x, z: k.pos.y, lift: L.kidLift * stir, radius: L.kidRadius, part: 0 });
       else sources.push({ x: k.pos.x, z: k.pos.y, lift: L.wadeLift, radius: L.wadeRadius, part: 0.4 });
     });
     for (const b of [world.player, ...world.staff]) {

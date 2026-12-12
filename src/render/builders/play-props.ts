@@ -147,6 +147,28 @@ export function kiosk(p: Painter, extras: THREE.Group): void {
   put(p, extras, clerk, 0.15, 0, back + 0.55);
 }
 
+/** A treat from the kiosk, as carried: a paper tray of meatballs, or one big cinnamon bun. */
+export function buildTreat(treat: 'meatballs' | 'bun'): THREE.Group {
+  const g = new THREE.Group();
+  const add = (geo: THREE.BufferGeometry, color: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(geo, lambert(color));
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  if (treat === 'meatballs') {
+    add(new THREE.BoxGeometry(0.42, 0.07, 0.42), ROPE, 0, 0, 0);
+    const ball = new THREE.SphereGeometry(0.1, 10, 8);
+    for (const [x, y, z] of [[-0.1, 0.1, -0.1], [0.1, 0.1, -0.1], [-0.1, 0.1, 0.1], [0.1, 0.1, 0.1], [0, 0.22, 0]]) add(ball, 0x8a4b2a, x, y, z);
+  } else {
+    add(new THREE.TorusGeometry(0.16, 0.09, 8, 18), 0xd99a4e, 0, 0.06, 0).rotation.x = Math.PI / 2;
+    add(new THREE.TorusGeometry(0.07, 0.04, 8, 14), 0x7a4420, 0, 0.11, 0).rotation.x = Math.PI / 2;
+    add(new THREE.CylinderGeometry(0.06, 0.06, 0.12, 10), 0xd99a4e, 0, 0.08, 0);
+  }
+  return g;
+}
+
 function signTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 1000;

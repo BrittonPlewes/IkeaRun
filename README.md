@@ -63,8 +63,9 @@ sound and switch stores. Add `?touch=1` to the URL to try the phone controls on 
 5. **The Ball Pit**: shopping's done; now collect your kid. They're somewhere under the balls with
    everyone else's, and all you can see is the surface moving. Wade in (slowly), grab one with
    Space, and drag yours to the exit. Grab someone else's and their parent gets cross; cross the
-   same parent three times and they call the staff. Parents watch their own kid, so the one nobody
-   is watching is yours.
+   same parent twice and they call the staff. Parents watch their own kid, so the one nobody
+   is watching is yours. Or pick up food at the kiosk: meatballs draw kids from all over, a
+   cinnamon bun only those close by. Grab them before they eat it, or you'll need another.
 
 The game starts in Opening Day. Each store's exit is signposted with the store it leads to, and
 after checkout you can head straight on to it (Enter, or tap), or go again (R / ↻).

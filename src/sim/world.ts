@@ -4,7 +4,7 @@ import {
   itemsWithYou, removeFromPlayer, resolveRigVsGrid, rigMass, rigOf, rollParkedCart, steerHeldCart, syncHeldCart,
   type Cart, type CartDef, type CartProxy,
 } from './cart';
-import { createPit, grabKid, pitSpeedFactor, updateKids, updatePitExit, type Pit, type PitRules } from './ballpit';
+import { createPit, grabKid, pitSpeedFactor, updateKids, updateKiosk, updatePitExit, type Pit, type PitRules } from './ballpit';
 import { resolveCircleVsGrid } from './collision';
 import { solveContacts } from './contacts';
 import { blocksShopper, removeExitedNpcs, spawnCrowd, steerCrowd, type NpcGroupDef } from './crowd';
@@ -269,6 +269,7 @@ export function stepWorld(world: World, input: InputFrame, dt: number = SIM_DT):
   if (world.phase === 'running') {
     updatePickups(world, dt);
     if (world.pit) {
+      updateKiosk(world, dt);
       if (updatePitExit(world)) collected(world);
     } else if (!world.sale) updateCheckout(world);
   }

@@ -48,10 +48,11 @@ export interface SaleDef {
 /**
  * The ball pit: no shopping list. Your kid is under the balls (zones flagged
  * `balls`) with one kid for every npcGroup flagged `watch`. Find yours and get
- * them to the exit.
+ * them to the exit. A `kiosk` prop sells meatballs (one end) and cinnamon
+ * buns (the other) to lure kids with.
  */
 export interface BallpitDef {
-  /** A parent you've crossed this many times calls the staff. Default 3. */
+  /** A parent you've crossed this many times calls the staff. Default 2. */
   angerLimit?: number;
 }
 

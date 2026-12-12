@@ -47,7 +47,6 @@ const SHARD_LIFE = 1.4;
 /** What shoppers say when you knock into them (or their kid). */
 const STRIKE_LINES = ['Ow!', 'Watch it!', 'Rude!', 'Hey, I was looking at that!', 'Excuse me?!', 'Unbelievable.'];
 const PARENT_LINES = ["That's MY kid! Again!", "Hey! That's my %!", 'Put % down!'];
-const BARGE_LINES = ['Mind where you\'re going!', 'Do you mind?!'];
 const SWARM_LINES = ['Hey! Watch the kids!', 'Excuse YOU!', 'Are you okay, sweetie?', 'Some people!'];
 
 const LEAD = { footPerSpeed: 0.4, cartBase: 1.5, cartPerSpeed: 0.45 } as const;
@@ -295,6 +294,7 @@ export class GameView {
     });
 
     this.ballpit?.update(world, alpha, dt, now / 1000);
+    this.ballpit?.showTreat(world, this.player, now / 1000);
     this.renderBubbles(world, dt);
     this.renderCarts(world, alpha, dt);
     this.renderShards(dt);
@@ -395,12 +395,19 @@ export class GameView {
         this.say(e.npc, STRIKE_LINES[e.strikes % STRIKE_LINES.length]);
         break;
       case 'parentAngry':
-        this.say(e.npc, e.cause === 'bump' ? BARGE_LINES[e.anger % BARGE_LINES.length] : e.anger >= e.limit ? "That's it! STAFF!" : PARENT_LINES[e.anger % PARENT_LINES.length].replace('%', e.name));
+        this.say(e.npc, e.anger >= e.limit ? "That's it! STAFF!" : PARENT_LINES[e.anger % PARENT_LINES.length].replace('%', e.name));
         this.shake = Math.max(this.shake, 0.3);
         break;
       case 'kidGrabbed':
         this.floatLabel(e.yours ? '♥' : '✗', e.yours ? `${e.name}!` : `Not yours: ${e.name}`, e.yours ? 'good' : 'bad');
         this.kickSquash(3);
+        break;
+      case 'treatStolen':
+        this.floatLabel('✗', 'Eaten!', 'bad');
+        this.kickSquash(-3);
+        break;
+      case 'treatTaken':
+        this.floatLabel('+1', e.treat === 'bun' ? 'Cinnamon bun' : 'Meatballs', 'good');
         break;
       case 'grabMissed':
         this.floatLabel('○', 'Just balls', 'neutral');

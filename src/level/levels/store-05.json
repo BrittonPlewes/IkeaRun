@@ -258,8 +258,8 @@
     },
     {
       "type": "npcGroup",
-      "x": 8,
-      "y": 8,
+      "x": 3,
+      "y": 18,
       "count": 2,
       "kinds": [
         "adult",
@@ -270,7 +270,7 @@
     {
       "type": "npcGroup",
       "x": 9,
-      "y": 10,
+      "y": 9,
       "count": 1,
       "kinds": [
         "elder"
@@ -331,7 +331,7 @@
     },
     {
       "type": "npcGroup",
-      "x": 7,
+      "x": 3,
       "y": 10,
       "count": 1,
       "kinds": [
@@ -343,6 +343,6 @@
   "shoppingList": [],
   "parTime": 60,
   "ballpit": {
-    "angerLimit": 3
+    "angerLimit": 2
   }
 }

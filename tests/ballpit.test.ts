@@ -94,16 +94,16 @@ describe('the ball pit', () => {
     expect(Math.hypot(k.pos.x - w.player.pos.x, k.pos.y - w.player.pos.y)).toBeLessThan(1);
   });
 
-  it('the wrong kid crosses their parent; the third time, staff come', () => {
+  it('the wrong kid crosses their parent; the second time, staff come', () => {
     const w = world();
     const family = w.pit!.families[0];
-    for (let n = 1; n <= 3; n++) {
+    for (let n = 1; n <= 2; n++) {
       const events = grab(w, family.kid);
-      expect(events).toContainEqual(expect.objectContaining({ type: 'parentAngry', anger: n, limit: 3, cause: 'grab' }));
-      expect(events.some((e) => e.type === 'complaint')).toBe(n === 3);
+      expect(events).toContainEqual(expect.objectContaining({ type: 'parentAngry', anger: n, limit: 2 }));
+      expect(events.some((e) => e.type === 'complaint')).toBe(n === 2);
       expect(hasKid(w)).toBe(false);
-      if (n < 3) run(w, PIT_TUNING.heldUp + 0.2); // they get away again
-      if (n < 3) expect(w.pit!.kids[family.kid].state).toBe('swim');
+      if (n < 2) run(w, PIT_TUNING.heldUp + 0.2); // they get away again
+      if (n < 2) expect(w.pit!.kids[family.kid].state).toBe('swim');
     }
     run(w, 2);
     expect(w.staff).toHaveLength(1);
@@ -113,19 +113,18 @@ describe('the ball pit', () => {
   it('crossing different parents does not add up to a complaint', () => {
     const w = world();
     for (const f of w.pit!.families) {
-      for (let n = 0; n < 2; n++) {
-        grab(w, f.kid);
-        run(w, PIT_TUNING.heldUp + 0.2);
-      }
+      grab(w, f.kid);
+      run(w, PIT_TUNING.heldUp + 0.2);
     }
     expect(w.complaints.called).toBe(0);
   });
 
-  it('barging into a waiting parent crosses them too, and they go back to their spot', () => {
+  it('barging into a waiting parent is an ordinary strike, and they go back to their spot', () => {
     const w = world();
     put(w, 1.5, 1.5);
     const events = run(w, 0.5, { moveX: 1, moveY: 0 });
-    expect(events.filter((e) => e.type === 'parentAngry')).toHaveLength(1);
+    expect(events.filter((e) => e.type === 'strike')).toHaveLength(1);
+    expect(w.pit!.families[0].anger).toBe(0);
     put(w, 1.5, 5.5);
     run(w, 6);
     const n = w.npcs[0];
@@ -144,6 +143,66 @@ describe('the ball pit', () => {
     expect(() => parseLevel(pitLevel({ shoppingList: ['BLÖRKA'] }))).toThrow(/no shopping list/);
     expect(() => parseLevel(pitLevel({}, []))).toThrow(/waiting parents/);
     expect(() => parseLevel(pitLevel({ zones: TILES.map(() => 'B'.repeat(16)) }))).toThrow(/outside the balls/);
+  });
+});
+
+describe('the kiosk', () => {
+  const KIOSK_TILES = [...TILES];
+  KIOSK_TILES[1] = '#====..........#';
+  const level = parseLevel(
+    makeLevel(KIOSK_TILES, {
+      ...pitLevel(), tiles: KIOSK_TILES,
+      objects: [{ type: 'prop', x: 1, y: 1, w: 4, h: 1, kind: 'kiosk', facing: 's' }, { type: 'npcGroup', x: 3, y: 5, count: 1, watch: true }],
+    }),
+  );
+  const atCounter = (w: World, x: number) => {
+    put(w, x, 2.31);
+    return run(w, PIT_TUNING.serveTime + 0.1);
+  };
+
+  it('hands you meatballs at one end and a bun at the other, one at a time', () => {
+    const w = world(level);
+    expect(atCounter(w, 1.6)).toContainEqual({ type: 'treatTaken', treat: 'meatballs' });
+    expect(atCounter(w, 4.2)).toContainEqual({ type: 'treatTaken', treat: 'bun' });
+    expect(w.pit!.treat).toBe('bun');
+  });
+
+  it('lures kids who can smell it; too slow and they eat it', () => {
+    const w = world(level);
+    const [a, b] = w.pit!.kids;
+    put(w, 6.5, 3.5);
+    a.pos.x = 9.5; a.pos.y = 3.5;
+    b.pos.x = 14.5; b.pos.y = 3.5; // too far for a bun
+    b.hide = 60;
+    w.pit!.treat = 'bun';
+    const events = run(w, 5);
+    expect(events.filter((e) => e.type === 'treatStolen')).toHaveLength(1);
+    expect(w.pit!.treat).toBeNull();
+    expect(Math.hypot(b.pos.x - 14.5, b.pos.y - 3.5)).toBeLessThan(0.1);
+  });
+
+  it('gives you time to grab them first, even standing on dry land', () => {
+    const w = world(level);
+    const mine = w.pit!.kids[w.pit!.mine];
+    w.pit!.kids[1].shy = 60;
+    put(w, 4.6, 3.5);
+    mine.pos.x = 9; mine.pos.y = 3.5;
+    w.pit!.treat = 'meatballs';
+    for (let i = 0; i < 600 && mine.nibble < 0.3; i++) stepWorld(w, still);
+    expect(w.pit!.treat).toBe('meatballs');
+    stepWorld(w, { ...still, grab: true });
+    expect(hasKid(w)).toBe(true);
+    expect(w.pit!.treat).toBeNull();
+  });
+
+  it('a kid you just held up is not fooled straight away', () => {
+    const w = world(level);
+    grab(w, 1);
+    w.pit!.kids[0].shy = 60;
+    w.pit!.treat = 'meatballs';
+    run(w, PIT_TUNING.heldUp + PIT_TUNING.shyTime - 0.5);
+    expect(w.pit!.kids[1].nibble).toBe(0);
+    expect(w.pit!.treat).toBe('meatballs');
   });
 });
 

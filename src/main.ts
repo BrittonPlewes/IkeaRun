@@ -175,6 +175,12 @@ try {
       case 'grabMissed':
         sfx.balls(1);
         break;
+      case 'treatTaken':
+        sfx.pickup();
+        break;
+      case 'treatStolen':
+        sfx.munch();
+        break;
       case 'noKid':
         sfx.extra();
         break;

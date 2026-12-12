@@ -73,6 +73,12 @@ export class Sfx {
     for (let i = 0; i < 4; i++) this.noise(0.04, 0.16 * amount, 900 + Math.random() * 900, 'bandpass', 5, undefined, i * 0.035 + Math.random() * 0.02);
   }
 
+  /** A kid wolfing down your food: three quick crunches and a gulp. */
+  munch(): void {
+    for (let i = 0; i < 3; i++) this.noise(0.06, 0.3, 1300 - i * 200, 'bandpass', 2, 600, i * 0.09);
+    this.tone(300, 0.12, 'sine', 0.3, 130, 0.3);
+  }
+
   /** Something on the list: a bright two-note "got it". */
   pickup(): void {
     this.tone(784, 0.09, 'triangle', 0.35);

@@ -11,7 +11,10 @@ import type { World } from './world';
  * everyone else's. Nobody can see them, only the balls heaving as they swim
  * about. Wade in (slowly), grab one and see. Yours: drag them to the exit.
  * Someone else's: their parent gets cross, and a parent who's been crossed
- * three times calls the staff on you.
+ * twice calls the staff on you.
+ *
+ * The kiosk helps: kids can smell meatballs (from afar) and cinnamon buns (up
+ * close), and swim over. Whoever they are. Grab them before they eat it.
  */
 export const PIT_TUNING = {
   /** Walking speed up to your chest in balls, as a fraction of normal (kids aren't slowed at all). */
@@ -42,10 +45,35 @@ export const PIT_TUNING = {
   leash: 0.55,
   /** How far from you the kids start, at least. */
   startClear: 5,
+  /** A kid you've held up won't fall for food for a while. */
+  shyTime: 8,
+  /** Seconds at the counter before you're handed something. */
+  serveTime: 0.4,
+  /** How close a lured kid comes before helping themselves. */
+  nibbleGap: 0.5,
 } as const;
 
+/**
+ * What the kiosk sells. smell: how far off kids notice it (tiles). eatTime:
+ * seconds a kid needs within arm's reach of you before it's gone.
+ */
+export const TREATS = {
+  meatballs: { smell: 9, eatTime: 0.75 },
+  bun: { smell: 4.5, eatTime: 1.4 },
+} as const;
+export type Treat = keyof typeof TREATS;
+
+/** One end of the kiosk counter: solid tiles you walk up to. */
+export interface Counter {
+  treat: Treat;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 /** Default number of times you can cross the same parent before they complain. */
-export const ANGER_LIMIT = 3;
+export const ANGER_LIMIT = 2;
 
 export const KID_NAMES = ['Alva', 'Nils', 'Ebba', 'Olle', 'Saga', 'Sixten', 'Maja', 'Viggo', 'Tuva', 'Lukas', 'Freja', 'Elsa', 'Axel', 'Signe'] as const;
 
@@ -54,6 +82,7 @@ export interface PitRules {
   /** Per tile: 1 where it's filled with balls. */
   balls: Uint8Array;
   angerLimit: number;
+  counters: readonly Counter[];
 }
 
 export interface PitKid extends Body {
@@ -71,6 +100,10 @@ export interface PitKid extends Body {
   dash: number;
   /** Seconds without getting anywhere. */
   stuck: number;
+  /** Seconds within arm's reach of your food. */
+  nibble: number;
+  /** Seconds left of not falling for food. */
+  shy: number;
   phase: number;
   /** Appearance seed (same as their parent's). */
   look: number;
@@ -89,6 +122,11 @@ export interface Pit extends PitRules {
   /** Index of your kid. */
   mine: number;
   cooldown: number;
+  /** What you're holding, if anything. */
+  treat: Treat | null;
+  /** At the counter: being served what, and for how long so far. */
+  serving: Treat | null;
+  served: number;
 }
 
 const range = (world: World, [lo, hi]: readonly [number, number]) => lo + (hi - lo) * nextFloat(world.rng);
@@ -102,7 +140,7 @@ export function inBalls(grid: Grid, pit: PitRules, x: number, y: number): boolea
 /** One kid per group of waiting parents, plus yours, spread out under the balls. */
 export function createPit(world: World, rules: PitRules): Pit {
   const g = world.grid;
-  const pit: Pit = { ...rules, kids: [], families: [], mine: 0, cooldown: 0 };
+  const pit: Pit = { ...rules, kids: [], families: [], mine: 0, cooldown: 0, treat: null, serving: null, served: 0 };
   const tiles: number[] = [];
   rules.balls.forEach((b, i) => b && tiles.push(i));
   const names: string[] = [...KID_NAMES];
@@ -129,7 +167,7 @@ export function createPit(world: World, rules: PitRules): Pit {
     pit.kids.push({
       pos: vec(x, y), prevPos: vec(x, y), vel: vec(), radius: PIT_TUNING.kidRadius, mass: 0.5, facing: nextFloat(world.rng) * Math.PI * 2,
       name, family, state: 'swim', timer: 0, speed: range(world, KIND_TUNING.child.speed), target: vec(x, y),
-      hide: 0, dash: 0, stuck: 0, phase: nextFloat(world.rng) * Math.PI * 2, look,
+      hide: 0, dash: 0, stuck: 0, nibble: 0, shy: 0, phase: nextFloat(world.rng) * Math.PI * 2, look,
     });
     return pit.kids.length - 1;
   };
@@ -184,30 +222,98 @@ export function grabKid(world: World): void {
     return;
   }
   best.vel.x = best.vel.y = 0;
-  best.hide = best.dash = 0;
+  best.hide = best.dash = best.nibble = 0;
   const yours = best.family < 0;
   world.events.push({ type: 'kidGrabbed', kid: pit.kids.indexOf(best), name: best.name, yours, x: best.pos.x, y: best.pos.y });
   if (yours) {
     best.state = 'mine';
+    pit.treat = null; // theirs now
     return;
   }
   best.state = 'up';
   best.timer = PIT_TUNING.heldUp;
-  crossParent(world, best.family, 'grab');
+  best.shy = PIT_TUNING.heldUp + PIT_TUNING.shyTime;
+  crossParent(world, best.family);
 }
 
-/** You grabbed their kid (or barged into them). Often enough, and they call the staff. */
-export function crossParent(world: World, family: number, cause: 'grab' | 'bump'): void {
+/** You grabbed their kid. Often enough, and they call the staff. */
+export function crossParent(world: World, family: number): void {
   const pit = world.pit!;
   const f = pit.families[family];
   f.anger++;
   const npc = world.groups[f.group].members[0];
-  world.events.push({ type: 'parentAngry', npc, family, name: pit.kids[f.kid].name, anger: f.anger, limit: pit.angerLimit, cause });
+  world.events.push({ type: 'parentAngry', npc, family, name: pit.kids[f.kid].name, anger: f.anger, limit: pit.angerLimit });
   if (f.anger % pit.angerLimit === 0) callStaff(world);
 }
 
-/** Which family a shopper is waiting with, or -1. */
-export const familyOf = (pit: Pit, group: number): number => pit.families.findIndex((f) => f.group === group);
+/** Standing at the counter with your hands free of kids: you get what's at that end of it (swapping what you had). */
+export function updateKiosk(world: World, dt: number): void {
+  const pit = world.pit!;
+  const p = world.player;
+  let at: Treat | null = null;
+  let gap = p.radius + 0.12;
+  // Not over the back of it, from in among the balls.
+  if (!hasKid(world) && !inBalls(world.grid, pit, p.pos.x, p.pos.y)) {
+    for (const c of pit.counters) {
+      const d = Math.hypot(p.pos.x - Math.max(c.x, Math.min(p.pos.x, c.x + c.w)), p.pos.y - Math.max(c.y, Math.min(p.pos.y, c.y + c.h)));
+      if (d >= gap) continue;
+      gap = d;
+      at = c.treat;
+    }
+  }
+  if (at !== pit.serving) pit.served = 0;
+  pit.serving = at;
+  if (at === null || at === pit.treat) return;
+  pit.served += dt;
+  if (pit.served < PIT_TUNING.serveTime) return;
+  pit.treat = at;
+  world.events.push({ type: 'treatTaken', treat: at });
+}
+
+/** Steps from each ball tile to the ball tile nearest you, round the climbing frames (-1: can't get there). */
+function scentField(world: World, pit: Pit): Int16Array {
+  const { width, height } = world.grid;
+  const p = world.player.pos;
+  const field = new Int16Array(width * height).fill(-1);
+  let from = -1;
+  let gap = Infinity;
+  pit.balls.forEach((b, i) => {
+    if (!b) return;
+    const d = Math.hypot((i % width) + 0.5 - p.x, Math.floor(i / width) + 0.5 - p.y);
+    if (d >= gap) return;
+    gap = d;
+    from = i;
+  });
+  if (from < 0) return field;
+  field[from] = 0;
+  const queue = [from];
+  for (let k = 0; k < queue.length; k++) {
+    const i = queue[k];
+    for (const n of [i - 1, i + 1, i - width, i + width]) {
+      if (!pit.balls[n] || field[n] >= 0) continue;
+      field[n] = field[i] + 1;
+      queue.push(n);
+    }
+  }
+  return field;
+}
+
+/** Where a kid who's smelled your food swims next: straight to you if the way's clear, else tile by tile. */
+function followScent(world: World, pit: Pit, k: PitKid, field: Int16Array): void {
+  const { width } = world.grid;
+  const p = world.player.pos;
+  const d = Math.hypot(p.x - k.pos.x, p.y - k.pos.y);
+  let open = true;
+  for (let s = 0.25; s < d - 0.6 && open; s += 0.25) open = inBalls(world.grid, pit, k.pos.x + ((p.x - k.pos.x) * s) / d, k.pos.y + ((p.y - k.pos.y) * s) / d);
+  const here = Math.floor(k.pos.y) * width + Math.floor(k.pos.x);
+  k.target.x = p.x;
+  k.target.y = p.y;
+  if (open || field[here] <= 0) return;
+  const next = [here - 1, here + 1, here - width, here + width].find((n) => field[n] >= 0 && field[n] < field[here]);
+  if (next === undefined) return;
+  k.target.x = (next % width) + 0.5;
+  k.target.y = Math.floor(next / width) + 0.5;
+}
 
 /** Kids swim about, get held up, or trail along behind you. Runs after the player has moved. */
 export function updateKids(world: World, dt: number): void {
@@ -215,6 +321,8 @@ export function updateKids(world: World, dt: number): void {
   const t = PIT_TUNING;
   const grid = world.grid;
   pit.cooldown = Math.max(0, pit.cooldown - dt);
+  const field = pit.treat ? scentField(world, pit) : undefined;
+  const you = world.player.pos;
   const outside = (_: Grid, c: number, r: number) => !inBalls(grid, pit, c + 0.5, r + 0.5);
 
   for (const k of pit.kids) {
@@ -233,13 +341,29 @@ export function updateKids(world: World, dt: number): void {
     k.hide = Math.max(0, k.hide - dt);
     k.dash = Math.max(0, k.dash - dt);
     k.phase += t.snakeRate * dt;
-    if (k.hide === 0 && k.dash === 0 && nextFloat(world.rng) < t.hideChance * dt) k.hide = range(world, t.hideTime);
-    if (Math.hypot(k.target.x - k.pos.x, k.target.y - k.pos.y) < 0.4 || k.stuck > 0.5) pickTarget(world, pit, k, false);
+    k.shy = Math.max(0, k.shy - dt);
+    const gap = Math.hypot(you.x - k.pos.x, you.y - k.pos.y);
+    const lured = pit.treat !== null && k.shy === 0 && k.dash === 0 && gap < TREATS[pit.treat].smell;
+    k.nibble = lured && gap < t.reach ? k.nibble + dt : 0;
+    if (lured && pit.treat && k.nibble >= TREATS[pit.treat].eatTime) {
+      // Gone, and so are they.
+      world.events.push({ type: 'treatStolen', treat: pit.treat, x: k.pos.x, y: k.pos.y });
+      pit.treat = null;
+      k.nibble = 0;
+      k.dash = t.dashTime;
+      pickTarget(world, pit, k, true);
+    } else if (lured && field) {
+      k.hide = 0; // can't resist
+      k.stuck = 0;
+      followScent(world, pit, k, field);
+    }
+    if (!lured && k.hide === 0 && k.dash === 0 && nextFloat(world.rng) < t.hideChance * dt) k.hide = range(world, t.hideTime);
+    if (!lured && (Math.hypot(k.target.x - k.pos.x, k.target.y - k.pos.y) < 0.4 || k.stuck > 0.5)) pickTarget(world, pit, k, false);
 
     let vx = 0;
     let vy = 0;
-    if (k.hide === 0) {
-      const a = Math.atan2(k.target.y - k.pos.y, k.target.x - k.pos.x) + Math.sin(k.phase) * t.snake;
+    if (k.hide === 0 && !(lured && gap < t.nibbleGap)) {
+      const a = Math.atan2(k.target.y - k.pos.y, k.target.x - k.pos.x) + Math.sin(k.phase) * t.snake * (lured ? 0.5 : 1);
       const speed = k.speed * (k.dash > 0 ? t.dashSpeed : 1);
       vx = Math.cos(a) * speed;
       vy = Math.sin(a) * speed;

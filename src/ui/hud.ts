@@ -113,7 +113,7 @@ export class Hud {
     this.flash = undefined;
     this.ticked = Infinity;
     this.warned = world.sale?.timeLimit ?? Infinity; // no "60 seconds left!" the moment a one-minute sale starts
-    this.patience.style.display = world.sale || world.pit ? 'none' : '';
+    this.patience.style.display = world.sale ? 'none' : '';
     this.update(world);
   }
 
@@ -166,8 +166,8 @@ export class Hud {
       el('div', 'store', this.level.name),
       el('div', 'title', `Time to go home, ${name}!`),
       el('div', 'rules', `Shopping's done. ${name} is somewhere in the ball pit with ${pit.families.length} other kids. You can't see them, only the balls moving. Wade in, grab one (${this.touch ? 'Grab button' : 'Space'}), and drag ${name} out to the exit.`),
-      el('div', 'rules', `Grab the wrong kid and their parent gets cross. Cross the same parent ${pit.angerLimit} times and they call the staff.`),
-      el('div', 'rules', 'Parents keep their eyes on their own kid. Nobody is watching yours.'),
+      el('div', 'rules', `Grab the same wrong kid ${pit.angerLimit === 2 ? 'twice' : `${pit.angerLimit} times`} and their parent calls the staff. Parents keep their eyes on their own kid; nobody is watching yours.`),
+      el('div', 'rules', 'Or lure them with food from the kiosk: every kid nearby smells meatballs, a cinnamon bun only draws the closest. Grab them before they eat it!'),
       el('div', 'meta', `par ${formatTime(this.level.parTime ?? 0, false)}${best !== undefined ? ` · your best ${formatTime(best)}` : ''}`),
       el('div', 'hint', this.touch ? 'Tap anywhere to start' : 'Press Space or start moving'),
     );
@@ -231,7 +231,7 @@ export class Hud {
       this.renderList(world);
     }
     if (world.pit) {
-      const key = `${hasKid(world)}|${world.pit.families.map((f) => f.anger).join()}`;
+      const key = `${hasKid(world)}|${world.pit.treat}|${world.pit.families.map((f) => f.anger).join()}`;
       if (key !== this.shownPit) {
         this.shownPit = key;
         this.renderPit(world);
@@ -400,9 +400,15 @@ export class Hud {
       case 'parentAngry':
         if (e.anger < e.limit) {
           const left = e.limit - e.anger;
-          this.showToast(`${e.cause === 'grab' ? `That's ${e.name}, not yours!` : `You barged into ${e.name}'s parent!`} ${left === 1 ? 'Once more and they call the staff.' : `They'll stand for ${left - 1} more.`}`, 'bad');
+          this.showToast(`That's ${e.name}, not yours! ${left === 1 ? 'Once more and they call the staff.' : `They'll stand for ${left - 1} more.`}`, 'bad');
         }
         pop(this.list);
+        break;
+      case 'treatTaken':
+        this.showToast(e.treat === 'bun' ? 'A cinnamon bun! Only kids close by will smell it.' : 'Meatballs! Kids will smell these from far away.', 'good');
+        break;
+      case 'treatStolen':
+        this.showToast(`Somebody ate your ${e.treat === 'bun' ? 'cinnamon bun' : 'meatballs'}! Get more at the kiosk.`, 'bad');
         break;
       case 'noKid':
         this.showToast(`You can't go home without ${e.name}!`, 'bad');
@@ -463,6 +469,11 @@ export class Hud {
     const row = el('div', `hud-list-row ${found ? 'got' : ''}`, '');
     row.append(el('span', 'check', found ? '✓' : ''), el('div', 'name', found ? `${mine}: to the exit!` : mine));
     this.list.append(row);
+    if (pit.treat) {
+      const held = el('div', 'hud-list-row got', '');
+      held.append(el('div', 'name', pit.treat === 'bun' ? 'Cinnamon bun' : 'Meatballs'), el('span', 'price', 'in hand'));
+      this.list.append(held);
+    }
     const cross = pit.families.filter((f) => f.anger > 0).sort((a, b) => b.anger - a.anger);
     if (!cross.length) return;
     this.list.append(el('div', 'hud-list-title extra', 'Cross parents'));

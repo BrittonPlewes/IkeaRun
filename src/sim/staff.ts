@@ -1,4 +1,4 @@
-import { PIT_TUNING, crossParent, familyOf, inBalls } from './ballpit';
+import { PIT_TUNING, inBalls } from './ballpit';
 import type { Body } from './entities';
 import { canSee } from './explore';
 import { Tile, isSolid, tileAt, type Grid } from './grid';
@@ -103,12 +103,6 @@ export function recordBump(world: World, npc: number): void {
   if (world.tick - c.lastTick < ticks(t.strikeGap)) return;
   c.lastByNpc.set(npc, world.tick);
   c.lastTick = world.tick;
-  if (world.pit) {
-    // By the ball pit, it's between you and that parent.
-    const family = familyOf(world.pit, world.npcs[npc].group);
-    if (family >= 0) crossParent(world, family, 'bump');
-    return;
-  }
   c.strikes++;
   world.events.push({ type: 'strike', npc, strikes: c.strikes, limit: t.strikesForComplaint });
 

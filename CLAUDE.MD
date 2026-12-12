@@ -50,8 +50,10 @@ collect listed items, exit fast, avoid breaking/buying extras.
 - Ball pit (store 5; level `ballpit` block, sim/ballpit.ts): no list. Your kid plus one per waiting family
   (npcGroup `watch`) swim unseen under the balls (`balls` zones); only the surface shows them. Wading is
   0.3x speed (staff too), kids aren't slowed. Space grabs the nearest; yours trails you to the exit.
-  Crossing the same parent 3 times (wrong kid, or barging into them) calls staff. Parents look at their own
-  kid, which is the only hint. Who's where is random every run. The kiosk is set dressing for now (planned use).
+  Grabbing the same parent's kid twice calls staff; bumps use the ordinary patience meter. Parents look at their own
+  kid, which is the only hint. Who's where is random every run.
+  Kiosk: touch the counter to take one treat. Kids who smell it (meatballs 9 tiles, bun 4.5) swim to you, any of
+  them; after a moment in arm's reach they eat it (no name given) and dash off. A kid you held up is shy of food for 8 s.
 - Win condition: finish under par time. Only hard fail: getting caught by staff after a complaint.
 - Money: every catalog item has a price. Each level has a budget (default: twice the list total,
   rounded up). Extras cost money, not time; you can't pick up what you can't afford, so you put an

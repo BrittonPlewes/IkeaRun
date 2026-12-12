@@ -1,4 +1,4 @@
-import { ANGER_LIMIT, KID_NAMES, ballTiles, type PitRules } from '../sim/ballpit';
+import { ANGER_LIMIT, KID_NAMES, ballTiles, type Counter, type PitRules } from '../sim/ballpit';
 import { computeAisleField } from '../sim/aisle';
 import { isNpcKind, type NpcGroupDef } from '../sim/crowd';
 import { CART_TUNING, type CartDef } from '../sim/cart';
@@ -284,7 +284,17 @@ function parseBallpit(data: LevelData, grid: Grid, spawn: Vec2, npcGroups: NpcGr
   const reachable = floodFrom(grid, Math.floor(spawn.x), Math.floor(spawn.y), true);
   const cut = balls.findIndex((b, i) => b === 1 && !reachable[i]);
   if (cut >= 0) problems.push(`balls at (${cut % grid.width}, ${Math.floor(cut / grid.width)}) can't be reached from the player spawn`);
-  return { balls, angerLimit: limit };
+  // Each kiosk: meatballs at one end of the counter, buns at the other (matching how it's drawn).
+  const counters: Counter[] = data.objects.flatMap((o): Counter[] => {
+    if (o.type !== 'prop' || o.kind !== 'kiosk') return [];
+    const { x, y, w = 1, h = 1, facing = 's' } = o;
+    const across = facing === 'n' || facing === 's';
+    const first = { x, y, w: across ? w / 2 : w, h: across ? h : h / 2 };
+    const second = { ...first, x: across ? x + w / 2 : x, y: across ? y : y + h / 2 };
+    const flip = facing === 'n' || facing === 'e';
+    return [{ treat: 'meatballs', ...(flip ? second : first) }, { treat: 'bun', ...(flip ? first : second) }];
+  });
+  return { balls, angerLimit: limit, counters };
 }
 
 function parseNpcGroups(data: LevelData, grid: Grid, exitDistance: Float64Array, problems: string[]): NpcGroupDef[] {

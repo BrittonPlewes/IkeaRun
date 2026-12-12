@@ -49,6 +49,10 @@ export type SimEvent =
   /** Ball pit: reached in and came up with nothing but balls. */
   | { type: 'grabMissed'; x: number; y: number }
   /** Ball pit: you crossed a waiting parent. npc: who; name: their kid's; anger: times so far; limit: complaint at this many. */
-  | { type: 'parentAngry'; npc: number; family: number; name: string; anger: number; limit: number; cause: 'grab' | 'bump' }
+  | { type: 'parentAngry'; npc: number; family: number; name: string; anger: number; limit: number }
+  /** Ball pit: handed something at the kiosk. */
+  | { type: 'treatTaken'; treat: 'meatballs' | 'bun' }
+  /** Ball pit: a kid (you don't see who) ate it out of your hand. */
+  | { type: 'treatStolen'; treat: 'meatballs' | 'bun'; x: number; y: number }
   /** Ball pit: tried to leave without your kid. */
   | { type: 'noKid'; name: string };
